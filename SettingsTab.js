@@ -1,0 +1,221 @@
+'use client';
+
+import { useState } from 'react';
+import { fmtNum } from '@/lib/client';
+
+const toLocalInput = (iso) => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+};
+const fromLocalInput = (value) => (value ? new Date(value).toISOString() : null);
+
+export default function SettingsTab({ exam, questionCount, call, reload, onDeleted }) {
+  const [f, setF] = useState(() => ({
+    title: exam.title,
+    description: exam.description,
+    status: exam.status,
+    duration_min: String(exam.duration_min),
+    marks_correct: String(exam.marks_correct),
+    marks_negative: String(exam.marks_negative),
+    pass_percent: String(exam.pass_percent),
+    opens_at: toLocalInput(exam.opens_at),
+    closes_at: toLocalInput(exam.closes_at),
+    access_code: exam.access_code || '',
+    detect_cheating: exam.detect_cheating,
+    max_violations: String(exam.max_violations),
+    require_fullscreen: exam.require_fullscreen,
+    shuffle_questions: exam.shuffle_questions,
+    shuffle_options: exam.shuffle_options,
+    show_answers: exam.show_answers,
+    allow_retake: exam.allow_retake,
+  }));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [saved, setSaved] = useState(false);
+
+  const set = (key, value) => {
+    setF((prev) => ({ ...prev, [key]: value }));
+    setSaved(false);
+  };
+
+  async function save(e) {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    setSaved(false);
+    try {
+      await call(`/api/admin/exams/${exam.id}`, {
+        method: 'PATCH',
+        body: {
+          title: f.title,
+          description: f.description,
+          status: f.status,
+          duration_min: Number(f.duration_min),
+          marks_correct: Number(f.marks_correct),
+          marks_negative: Number(f.marks_negative || 0),
+          pass_percent: Number(f.pass_percent || 0),
+          opens_at: fromLocalInput(f.opens_at),
+          closes_at: fromLocalInput(f.closes_at),
+          access_code: f.access_code,
+          detect_cheating: f.detect_cheating,
+          max_violations: Number(f.max_violations || 0),
+          require_fullscreen: f.require_fullscreen,
+          shuffle_questions: f.shuffle_questions,
+          shuffle_options: f.shuffle_options,
+          show_answers: f.show_answers,
+          allow_retake: f.allow_retake,
+        },
+      });
+      setSaved(true);
+      await reload();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function remove() {
+    if (!window.confirm('Delete this exam, all its questions and all student results? This cannot be undone.')) return;
+    try {
+      await call(`/api/admin/exams/${exam.id}`, { method: 'DELETE' });
+      onDeleted();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  const totalMarks = questionCount * (Number(f.marks_correct) || 0);
+  const passMarks = (totalMarks * (Number(f.pass_percent) || 0)) / 100;
+
+  return (
+    <form className="card" onSubmit={save}>
+      <div className="field">
+        <label htmlFor="s-title">Exam title</label>
+        <input id="s-title" className="input" value={f.title} maxLength={200} onChange={(e) => set('title', e.target.value)} />
+      </div>
+      <div className="field">
+        <label htmlFor="s-desc">Description (shown to students)</label>
+        <textarea id="s-desc" className="input" value={f.description} maxLength={2000} onChange={(e) => set('description', e.target.value)} />
+      </div>
+      <div className="field">
+        <label htmlFor="s-status">Status</label>
+        <select id="s-status" className="input" value={f.status} onChange={(e) => set('status', e.target.value)}>
+          <option value="draft">Draft (students cannot see it)</option>
+          <option value="published">Published (students can take it)</option>
+          <option value="closed">Closed (hidden from students, results kept)</option>
+        </select>
+      </div>
+
+      <fieldset className="group">
+        <legend>Time and marking</legend>
+        <div className="row">
+          <div className="field">
+            <label htmlFor="s-dur">Time limit (minutes)</label>
+            <input id="s-dur" className="input" type="number" min="1" max="600" value={f.duration_min} onChange={(e) => set('duration_min', e.target.value)} />
+          </div>
+          <div className="field">
+            <label htmlFor="s-mc">Marks for each correct answer</label>
+            <input id="s-mc" className="input" type="number" min="0" step="any" value={f.marks_correct} onChange={(e) => set('marks_correct', e.target.value)} />
+          </div>
+          <div className="field">
+            <label htmlFor="s-mn">Negative marks for each wrong answer</label>
+            <input id="s-mn" className="input" type="number" min="0" step="any" value={f.marks_negative} onChange={(e) => set('marks_negative', e.target.value)} />
+            <span className="help">Use 0 for no negative marking. Unanswered questions always score 0.</span>
+          </div>
+          <div className="field">
+            <label htmlFor="s-pp">Passing percentage</label>
+            <input id="s-pp" className="input" type="number" min="0" max="100" step="any" value={f.pass_percent} onChange={(e) => set('pass_percent', e.target.value)} />
+            <span className="help">Use 0 to show no pass or fail result.</span>
+          </div>
+        </div>
+        <p className="help">
+          {questionCount} questions, {fmtNum(totalMarks)} marks in total.
+          {Number(f.pass_percent) > 0 && ` Students need at least ${fmtNum(passMarks)} marks (${fmtNum(Number(f.pass_percent))}%) to pass.`}
+          {Number(f.marks_negative) > 0 && ` Each wrong answer takes away ${fmtNum(Number(f.marks_negative))}.`}
+        </p>
+      </fieldset>
+
+      <fieldset className="group">
+        <legend>Schedule and access</legend>
+        <div className="row">
+          <div className="field">
+            <label htmlFor="s-open">Opens at (optional)</label>
+            <input id="s-open" className="input" type="datetime-local" value={f.opens_at} onChange={(e) => set('opens_at', e.target.value)} />
+          </div>
+          <div className="field">
+            <label htmlFor="s-close">Closes at (optional)</label>
+            <input id="s-close" className="input" type="datetime-local" value={f.closes_at} onChange={(e) => set('closes_at', e.target.value)} />
+          </div>
+          <div className="field">
+            <label htmlFor="s-code">Access code (optional)</label>
+            <input id="s-code" className="input" value={f.access_code} maxLength={40} autoComplete="off" onChange={(e) => set('access_code', e.target.value)} />
+          </div>
+        </div>
+        <p className="help">
+          Times use this device&apos;s time zone. A student can start only between the opening and closing time, and
+          every exam ends at the closing time at the latest. With an access code, students must type it to start.
+        </p>
+      </fieldset>
+
+      <fieldset className="group">
+        <legend>Cheating protection</legend>
+        <label className="check">
+          <input type="checkbox" checked={f.detect_cheating} onChange={(e) => set('detect_cheating', e.target.checked)} />
+          <span>
+            Turn on cheating protection: record tab and window switches, block copy, paste, right-click and
+            developer shortcuts, and show the student&apos;s name as a faint watermark.
+          </span>
+        </label>
+        {f.detect_cheating && (
+          <>
+            <div className="row">
+              <div className="field">
+                <label htmlFor="s-mv">Warnings before the exam is submitted automatically</label>
+                <input id="s-mv" className="input" type="number" min="0" max="20" value={f.max_violations} onChange={(e) => set('max_violations', e.target.value)} />
+                <span className="help">0 means warn and record only, never submit automatically.</span>
+              </div>
+            </div>
+            <label className="check">
+              <input type="checkbox" checked={f.require_fullscreen} onChange={(e) => set('require_fullscreen', e.target.checked)} />
+              <span>Require full screen (leaving it counts as a warning; not available on iPhone browsers)</span>
+            </label>
+          </>
+        )}
+        <label className="check">
+          <input type="checkbox" checked={f.shuffle_questions} onChange={(e) => set('shuffle_questions', e.target.checked)} />
+          <span>Shuffle the question order for each student</span>
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={f.shuffle_options} onChange={(e) => set('shuffle_options', e.target.checked)} />
+          <span>Shuffle the options of each question for each student</span>
+        </label>
+        <p className="help">
+          These are deterrents, not a guarantee. A student can still use another device. Don&apos;t change these
+          settings while students are taking the exam.
+        </p>
+      </fieldset>
+
+      <fieldset className="group">
+        <legend>After the exam</legend>
+        <label className="check">
+          <input type="checkbox" checked={f.show_answers} onChange={(e) => set('show_answers', e.target.checked)} />
+          <span>Show correct answers to students after they finish (and include them in their PDF)</span>
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={f.allow_retake} onChange={(e) => set('allow_retake', e.target.checked)} />
+          <span>Allow the same student (same name and ID) to take the exam more than once</span>
+        </label>
+      </fieldset>
+
+      <div className="form-actions">
+        <button className="btn primary" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save settings'}</button>
+        <button className="btn danger" type="button" onClick={remove}>Delete exam</button>
+      </div>
+      {saved && <p className="notice ok" role="status">Saved.</p>}
+      {error && <p className="notice" role="alert">{error}</p>}
+    </form>
+  );
+}
