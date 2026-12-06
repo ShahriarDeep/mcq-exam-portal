@@ -20,7 +20,7 @@ export const POST = route(async (request) => {
   const body = await readJson(request);
   const examId = toId(body.examId);
   const name = String(body.name ?? '').trim().replace(/\s+/g, ' ');
-  const ref = String(body.ref ?? '').trim();
+  let ref = String(body.ref ?? '').trim();
   const code = String(body.code ?? '').trim().toLowerCase();
 
   if (!examId) return fail('Choose an exam.');
@@ -31,6 +31,8 @@ export const POST = route(async (request) => {
   const exam = await getExam(sql, examId);
   if (!exam || exam.status !== 'published') return fail('This exam is not open.', 404);
 
+  if (exam.ref_mode === 'hidden') ref = '';
+  if (exam.ref_mode === 'required' && !ref) return fail('Roll number or ID is required.');
   const registration = {};
   for (const f of exam.registration_fields || []) {
     const raw = body.registration?.[f.id];
