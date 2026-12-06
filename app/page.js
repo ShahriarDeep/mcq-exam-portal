@@ -148,7 +148,7 @@ export default function Portal() {
 function Home({ exams, onPick }) {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
-  const visible = exams.filter(e => (filter === 'all' || windowState(e) === filter) && `${e.title} ${e.description || ''}`.toLowerCase().includes(query.toLowerCase().trim()));
+  const visible = exams.filter(e => (filter === 'all' || windowState(e) === filter) && (`${e.title} ${e.description || ''}`.toLowerCase().includes(query.toLowerCase().trim()) || `EX-${e.id}`.toLowerCase() === query.toLowerCase().trim()));
   return (
     <main className="page wide">
       <section className="hero"><div className="eyebrow">ASSESSMENT WORKSPACE</div><h1>Make every answer count.</h1><p>Find your assessment, prepare with confidence, and track your performance.</p><div className="hero-metrics"><span><b>{exams.filter(e => windowState(e) === 'open').length}</b> Open exams</span><span><b>{exams.length}</b> Published assessments</span></div></section>
@@ -157,7 +157,7 @@ function Home({ exams, onPick }) {
         <p className="lead">No exams are open right now. Please check back later.</p>
       ) : (
         <>
-          <div className="toolbar"><input className="input" type="search" aria-label="Search exams" placeholder="Search assessments…" value={query} onChange={e => setQuery(e.target.value)} /><select className="input" aria-label="Filter exam availability" value={filter} onChange={e => setFilter(e.target.value)}><option value="all">All assessments</option><option value="open">Open now</option><option value="soon">Upcoming</option><option value="closed">Closed</option></select></div>
+          <div className="toolbar"><input className="input" type="search" aria-label="Search exams" placeholder="Search title or exam code (EX-123)…" value={query} onChange={e => setQuery(e.target.value)} /><select className="input" aria-label="Filter exam availability" value={filter} onChange={e => setFilter(e.target.value)}><option value="all">All assessments</option><option value="open">Open now</option><option value="soon">Upcoming</option><option value="closed">Closed</option></select></div>
           {!visible.length && <p className="card muted">No matching assessments.</p>}
           <ul className="exam-cards">
             {visible.map((e) => {
@@ -165,7 +165,7 @@ function Home({ exams, onPick }) {
               return (
                 <li key={e.id} className="exam-card">
                   <div>
-                    <span className={"availability " + w}>{w === "open" ? "Open now" : w === "soon" ? "Upcoming" : "Closed"}</span><h2>{e.title}</h2>
+                    <span className={"availability " + w}>{w === "open" ? "Open now" : w === "soon" ? "Upcoming" : "Closed"}</span><h2>{e.title}</h2><p className="exam-meta">Exam code: EX-{e.id}</p>
                     {e.description && <p className="muted">{e.description}</p>}
                     <p className="exam-meta">
                       {e.question_count} questions, {e.duration_min} minutes,{' '}
