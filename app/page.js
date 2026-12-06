@@ -135,7 +135,7 @@ export default function Portal() {
     );
   }
 
-  if (state.status === 'running') return <Exam initial={state} onFinished={setState} />;
+  if (state.status === 'running') return <Exam key={state.questionDeadline || 'normal'} initial={state} onFinished={setState} />;
   if (state.status === 'finished') return <Result state={state} onLeave={leave} error={error} />;
 
   return (
@@ -238,7 +238,7 @@ function StartExam({ exam, onBack, onStart }) {
         ))}
         {exam.total_timer && <li>The timer starts when you press Start exam. It cannot be paused.</li>}
         <li>Pick an option and press Next to save it. A saved answer is locked.</li>
-        <li>Press Next without picking to skip. You can return to skipped questions before time runs out.</li>
+        <li>{exam.question_seconds > 0 ? `Each question has ${exam.question_seconds} seconds. Skipped and expired questions cannot be revisited.` : 'Press Next without picking to skip. You can return to skipped questions before time runs out.'}</li>
         {(exam.total_timer || exam.closes_at) && <li>The exam submits itself when the deadline is reached.</li>}
         {exam.closes_at && <li>This exam closes at {when(exam.closes_at)}. Your time ends then at the latest.</li>}
         {exam.detect_cheating && (
@@ -308,9 +308,21 @@ function Exam({ initial, onFinished }) {
   const [warn, setWarn] = useState(null); // { violations, max }
   const [needFs, setNeedFs] = useState(false);
 
-  const answeredCount = questions.filter((q) => answered[q.id] !== undefined).length;
+  const answeredCount = Object.keys(answered).length;
   const open = total - answeredCount;
-  const over = remaining <= 0;
+  const [questionLeft, setQuestionLeft] = useState(Infinity);
+  const timed = initial.questionDeadline != null;
+  useEffect(() => {
+    if (!timed) return;
+    let busy = false;
+    const tick = async () => {
+      const left = initial.questionDeadline - (Date.now() + offset.current);
+      setQuestionLeft(left);
+      if (left <= 0 && !busy) { busy = true; try { onFinished(await api('/api/state')); } catch { busy = false; } }
+    };
+    tick(); const id = setInterval(tick, 250); return () => clearInterval(id);
+  }, [timed, initial.questionDeadline, onFinished]);
+  const over = remaining <= 0 || questionLeft <= 0;
   const q = current >= 0 ? questions[current] : null;
   const fsRequired = proctor.detect && proctor.fullscreen;
 
@@ -329,7 +341,7 @@ function Exam({ initial, onFinished }) {
   /* timer */
   useEffect(() => {
     const id = setInterval(() => {
-      const left = endsAt - (Date.now() + offset.current);
+      const left = endsAt == null ? Infinity : endsAt - (Date.now() + offset.current);
       setRemaining(left);
       if (left <= 0) finish();
     }, 500);
@@ -455,6 +467,7 @@ function Exam({ initial, onFinished }) {
     if (saving || over || current < 0) return;
     setMessage('');
 
+    if (timed) { setSaving(true); try { onFinished(await api('/api/answer', { method: 'POST', body: { qid: questions[current].id, choice: selected } })); } catch(e) { setMessage(e.message); } finally { setSaving(false); } return; }
     // Nothing picked: skip to the next open question.
     if (selected === null) {
       const n = nextOpen(current, questions, answered);
@@ -491,7 +504,7 @@ function Exam({ initial, onFinished }) {
           <div>
             <div className="exam-name">{initial.examTitle}</div>
             <div className="exam-progress">
-              {q ? `Question ${current + 1} of ${total}` : 'All questions answered'}
+              {q ? `Question ${timed ? initial.questionCursor + 1 : current + 1} of ${total}` : 'All questions answered'}
               {proctor.detect && violations > 0 && (
                 <span className="warn-chip">
                   Warnings: {violations}{proctor.max > 0 ? ` of ${proctor.max}` : ''}
@@ -499,6 +512,7 @@ function Exam({ initial, onFinished }) {
               )}
             </div>
           </div>
+          {timed && <div className="timer" role="timer">Question: {Number.isFinite(questionLeft) ? formatTime(questionLeft) : '…'}</div>}
           <div
             className={'timer' + (remaining < 5 * 60 * 1000 ? ' low' : '')}
             role="timer"
@@ -566,7 +580,7 @@ function Exam({ initial, onFinished }) {
                   key={item.id}
                   type="button"
                   className={'bubble ' + (isDone ? 'done' : 'todo') + (i === current ? ' current' : '')}
-                  disabled={isDone || over}
+                  disabled={timed || isDone || over}
                   onClick={() => goTo(i)}
                   aria-label={`Question ${i + 1}, ${isDone ? 'answered' : 'not answered'}`}
                   aria-current={i === current ? 'step' : undefined}
