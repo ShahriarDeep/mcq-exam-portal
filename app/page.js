@@ -176,7 +176,7 @@ function Home({ exams, onPick, error }) {
                     <span className={"availability " + w}>{w === "open" ? "Open now" : w === "soon" ? "Upcoming" : "Closed"}</span><h2>{e.title}</h2><p className="exam-meta">Exam code: {e.exam_code || `EX-${e.id}`}</p>
                     {e.description && <p className="muted">{e.description}</p>}
                     <p className="exam-meta">
-                      {e.question_count} questions, {e.duration_min} minutes,{' '}
+                      {e.question_count} questions, {e.total_timer ? `${e.duration_min} minutes` : 'No total time limit'},{' '}
                       {fmtNum(e.question_count * e.marks_correct)} marks
                       {e.marks_negative > 0
                         ? `, minus ${fmtNum(e.marks_negative)} for each wrong answer`
@@ -227,7 +227,7 @@ function StartExam({ exam, onBack, onStart }) {
       <h1 className="page-title" style={{ marginTop: 12 }}>{exam.title}</h1>
       {exam.description && <p className="lead" style={{ marginBottom: 8 }}>{exam.description}</p>}
       <p className="lead">
-        {exam.question_count} questions in {exam.duration_min} minutes,{' '}
+        {exam.question_count} questions {exam.total_timer ? `in ${exam.duration_min} minutes` : 'without a total time limit'},{' '}
         {fmtNum(exam.question_count * exam.marks_correct)} marks in total.
         {exam.pass_percent > 0 ? ` Pass mark: ${fmtNum(exam.pass_percent)}%.` : ''}
       </p>
@@ -236,10 +236,10 @@ function StartExam({ exam, onBack, onStart }) {
         {markingText(exam.marks_correct, exam.marks_negative).map((line) => (
           <li key={line}>{line}</li>
         ))}
-        <li>The timer starts when you press Start exam. It cannot be paused.</li>
+        {exam.total_timer && <li>The timer starts when you press Start exam. It cannot be paused.</li>}
         <li>Pick an option and press Next to save it. A saved answer is locked.</li>
         <li>Press Next without picking to skip. You can return to skipped questions before time runs out.</li>
-        <li>The exam submits itself when the timer reaches zero.</li>
+        {(exam.total_timer || exam.closes_at) && <li>The exam submits itself when the deadline is reached.</li>}
         {exam.closes_at && <li>This exam closes at {when(exam.closes_at)}. Your time ends then at the latest.</li>}
         {exam.detect_cheating && (
           <>
@@ -302,7 +302,7 @@ function Exam({ initial, onFinished }) {
   const [selected, setSelected] = useState(null); // original option index
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
-  const [remaining, setRemaining] = useState(() => endsAt - (Date.now() + offset.current));
+  const [remaining, setRemaining] = useState(() => endsAt == null ? Infinity : endsAt - (Date.now() + offset.current));
   const [confirming, setConfirming] = useState(false);
   const [violations, setViolations] = useState(proctor.violations);
   const [warn, setWarn] = useState(null); // { violations, max }
@@ -504,7 +504,7 @@ function Exam({ initial, onFinished }) {
             role="timer"
             aria-label="Time left"
           >
-            {formatTime(remaining)}
+            {Number.isFinite(remaining) ? formatTime(remaining) : 'Untimed'}
           </div>
         </div>
       </header>
