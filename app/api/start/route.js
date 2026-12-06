@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { db } from '@/lib/db';
 import { fail, json, readJson, route, toId } from '@/lib/http';
-import { buildState, getExam } from '@/lib/portal';
+import { rngFrom, shuffled } from '@/lib/shuffle';
+import { buildState, getExam, getQuestions } from '@/lib/portal';
 import { getAttemptId, setAttemptId } from '@/lib/student';
 
 export const dynamic = 'force-dynamic';
@@ -62,10 +63,15 @@ export const POST = route(async (request) => {
   const startedAt = new Date(now).toISOString();
   const endsAt = Number.isFinite(endsMs) ? new Date(endsMs).toISOString() : null;
 
+  const questions = await getQuestions(sql, examId);
+  const rng = rngFrom(id);
+  if (exam.shuffle_options) questions.forEach(q => shuffled(q.options, rng));
+  const order = (exam.shuffle_questions ? shuffled(questions, rng) : questions).map(q => q.id);
+  const seconds = exam.question_seconds || 0;
   await sql`
-    INSERT INTO attempts (id, exam_id, student_name, student_ref, started_at, ends_at, mark_correct, mark_negative)
+    INSERT INTO attempts (id, exam_id, student_name, student_ref, started_at, ends_at, mark_correct, mark_negative, question_seconds, question_order, question_deadline)
     VALUES (${id}, ${examId}, ${name}, ${ref}, ${startedAt}::timestamptz, ${endsAt}::timestamptz,
-            ${exam.marks_correct}::float8, ${exam.marks_negative}::float8)`;
+            ${exam.marks_correct}::float8, ${exam.marks_negative}::float8, ${seconds}, ${JSON.stringify(order)}::jsonb, ${seconds ? new Date(now + seconds * 1000).toISOString() : null}::timestamptz)`;
 
   await setAttemptId(id);
   return json(await buildState(sql, id));
