@@ -108,11 +108,8 @@ export default function Portal() {
       setError(e.message);
       return;
     }
-    window.history.replaceState(null, '', window.location.pathname);
-    setPicked(null);
-    setExams(null);
-    setState(null);
-    load();
+    // Reload after the server clears the completed attempt cookie.
+    window.location.replace(window.location.pathname);
   }
 
   if (!state) {
@@ -688,7 +685,7 @@ function Result({ state, onLeave, error }) {
 
         <div className="form-actions" style={{ marginTop: 20 }}>
           <a className="btn primary" href="/api/result-pdf">Download result (PDF)</a>
-          <button className="btn ghost" onClick={onLeave}>Back to exams</button>
+          <button className="btn ghost" onClick={onLeave}>Back to exams / Start another exam</button>
         </div>
         {error && <p className="notice">{error}</p>}
 
