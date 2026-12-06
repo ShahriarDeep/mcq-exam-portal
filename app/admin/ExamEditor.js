@@ -59,6 +59,8 @@ export default function ExamEditor({ id, onBack, onAuthLost }) {
       <div className="editor-head">
         <h1 className="page-title">{exam.title}</h1>
         <StatusBadge status={exam.status} />
+        <span className="help">Exam code: EX-{exam.id}</span>
+        <button className="btn ghost small" onClick={async () => { try { await navigator.clipboard.writeText(`EX-${exam.id}`); setError(''); } catch { setError('Copy the displayed exam code manually.'); } }}>Copy exam code</button>
       </div>
 
       <div className="card" style={{ marginBottom: 16 }}>
