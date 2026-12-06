@@ -17,6 +17,7 @@ export default function SettingsTab({ exam, questionCount, call, reload, onDelet
     exam_code: exam.exam_code || `EX-${exam.id}`,
     description: exam.description,
     status: exam.status,
+    total_timer: exam.total_timer !== false,
     duration_min: String(exam.duration_min),
     marks_correct: String(exam.marks_correct),
     marks_negative: String(exam.marks_negative),
@@ -54,6 +55,7 @@ export default function SettingsTab({ exam, questionCount, call, reload, onDelet
           ...(f.exam_code !== (exam.exam_code || `EX-${exam.id}`) ? { exam_code: f.exam_code } : {}),
           description: f.description,
           status: f.status,
+          total_timer: f.total_timer,
           duration_min: Number(f.duration_min),
           marks_correct: Number(f.marks_correct),
           marks_negative: Number(f.marks_negative || 0),
@@ -114,10 +116,11 @@ export default function SettingsTab({ exam, questionCount, call, reload, onDelet
 
       <fieldset className="group">
         <legend>Time and marking</legend>
+        <label className="check"><input type="checkbox" checked={f.total_timer} onChange={e => set('total_timer', e.target.checked)} /> Enable total exam timer</label>
         <div className="row">
           <div className="field">
             <label htmlFor="s-dur">Time limit (minutes)</label>
-            <input id="s-dur" className="input" type="number" min="1" max="600" value={f.duration_min} onChange={(e) => set('duration_min', e.target.value)} />
+            <input id="s-dur" disabled={!f.total_timer} className="input" type="number" min="1" max="600" value={f.duration_min} onChange={(e) => set('duration_min', e.target.value)} />
           </div>
           <div className="field">
             <label htmlFor="s-mc">Marks for each correct answer</label>
