@@ -7,7 +7,8 @@ import { getAttemptId } from '@/lib/student';
 export const dynamic = 'force-dynamic';
 
 // The student's own result as a PDF.
-export const GET = route(async () => {
+export const GET = route(async (request) => {
+  if (request.headers.get('x-exam-active') !== '1') return fail('Download your result from the current submission screen.', 403);
   const sql = await db();
   const attemptId = await getAttemptId();
   if (!attemptId) return fail('No result to download.', 404);
