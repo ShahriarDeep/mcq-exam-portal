@@ -644,6 +644,7 @@ function Result({ state, onLeave, error }) {
       <main className="page">
         <h1 className="page-title">{state.examTitle}</h1>
         <p className="muted">Result for {state.studentName}</p>
+        {state.submissionId && <div className="card"><label htmlFor="submission-id">Unique submission ID</label><input id="submission-id" className="input" readOnly value={state.submissionId} onFocus={e => e.target.select()} /><p className="help">Keep this reference for your instructor.</p></div>}
         <div className="result-summary"><div className="eyebrow">ASSESSMENT COMPLETE</div><p className="score">
           {fmtNum(state.score)} out of {fmtNum(state.totalMarks)}
         </p>
