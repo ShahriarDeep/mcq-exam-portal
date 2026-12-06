@@ -13,6 +13,7 @@ const fromLocalInput = (value) => (value ? new Date(value).toISOString() : null)
 
 export default function SettingsTab({ exam, questionCount, call, reload, onDeleted }) {
   const [f, setF] = useState(() => ({
+    ref_mode: exam.ref_mode || 'optional',
     registration_fields: exam.registration_fields || [],
     title: exam.title,
     exam_code: exam.exam_code || `EX-${exam.id}`,
@@ -53,6 +54,7 @@ export default function SettingsTab({ exam, questionCount, call, reload, onDelet
       await call(`/api/admin/exams/${exam.id}`, {
         method: 'PATCH',
         body: {
+          ref_mode: f.ref_mode,
           registration_fields: f.registration_fields,
           title: f.title,
           ...(f.exam_code !== (exam.exam_code || `EX-${exam.id}`) ? { exam_code: f.exam_code } : {}),
@@ -120,7 +122,7 @@ export default function SettingsTab({ exam, questionCount, call, reload, onDelet
 
       <fieldset className="group">
         <legend>Additional registration fields</legend>
-        <p className="help">Name and optional roll/ID remain standard. Add up to 20 extra fields.</p>
+        <p className="help">Name remains required for identification. Add up to 20 extra fields.</p><label>Roll number / ID<select className="input" value={f.ref_mode} onChange={e=>set("ref_mode",e.target.value)}><option value="required">Required</option><option value="optional">Optional</option><option value="hidden">Hidden</option></select></label>
         {f.registration_fields.map((field,i) => <div className="card" key={field.id}>
           <label>Field label<input className="input" required maxLength={80} value={field.label} onChange={e => set('registration_fields', f.registration_fields.map((x,j)=>j===i?{...x,label:e.target.value}:x))}/></label>
           <label>Type<select className="input" value={field.type} onChange={e=>set('registration_fields',f.registration_fields.map((x,j)=>j===i?{...x,type:e.target.value}:x))}>{['text','email','tel','number','date','textarea','select'].map(t=><option key={t}>{t}</option>)}</select></label>
