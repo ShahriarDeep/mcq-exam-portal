@@ -46,6 +46,7 @@ export const PATCH = route(async (request, { params }) => {
       exam_code = COALESCE(${v.exam_code ?? null}::text, exam_code),
       title = COALESCE(${v.title ?? null}::text, title),
       description = COALESCE(${v.description ?? null}::text, description),
+      ref_mode = COALESCE(${v.ref_mode ?? null}::text, ref_mode),
       registration_fields = COALESCE(${v.registration_fields === undefined ? null : JSON.stringify(v.registration_fields)}::jsonb, registration_fields),
       question_seconds = COALESCE(${v.question_seconds ?? null}::int, question_seconds),
       total_timer = COALESCE(${v.total_timer ?? null}::boolean, total_timer),
