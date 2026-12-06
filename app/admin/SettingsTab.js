@@ -18,6 +18,7 @@ export default function SettingsTab({ exam, questionCount, call, reload, onDelet
     description: exam.description,
     status: exam.status,
     total_timer: exam.total_timer !== false,
+    question_seconds: String(exam.question_seconds || 0),
     duration_min: String(exam.duration_min),
     marks_correct: String(exam.marks_correct),
     marks_negative: String(exam.marks_negative),
@@ -56,6 +57,7 @@ export default function SettingsTab({ exam, questionCount, call, reload, onDelet
           description: f.description,
           status: f.status,
           total_timer: f.total_timer,
+          question_seconds: Number(f.question_seconds),
           duration_min: Number(f.duration_min),
           marks_correct: Number(f.marks_correct),
           marks_negative: Number(f.marks_negative || 0),
@@ -116,6 +118,7 @@ export default function SettingsTab({ exam, questionCount, call, reload, onDelet
 
       <fieldset className="group">
         <legend>Time and marking</legend>
+        <div className="field"><label htmlFor="s-question-time">Time per question (seconds)</label><input id="s-question-time" className="input" type="number" min="0" max="3600" value={f.question_seconds} onChange={e => set('question_seconds', e.target.value)} /><span className="help">0 disables individual timing. Timed questions cannot be revisited.</span></div>
         <label className="check"><input type="checkbox" checked={f.total_timer} onChange={e => set('total_timer', e.target.checked)} /> Enable total exam timer</label>
         <div className="row">
           <div className="field">
