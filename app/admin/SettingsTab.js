@@ -13,6 +13,7 @@ const fromLocalInput = (value) => (value ? new Date(value).toISOString() : null)
 
 export default function SettingsTab({ exam, questionCount, call, reload, onDeleted }) {
   const [f, setF] = useState(() => ({
+    registration_fields: exam.registration_fields || [],
     title: exam.title,
     exam_code: exam.exam_code || `EX-${exam.id}`,
     description: exam.description,
@@ -52,6 +53,7 @@ export default function SettingsTab({ exam, questionCount, call, reload, onDelet
       await call(`/api/admin/exams/${exam.id}`, {
         method: 'PATCH',
         body: {
+          registration_fields: f.registration_fields,
           title: f.title,
           ...(f.exam_code !== (exam.exam_code || `EX-${exam.id}`) ? { exam_code: f.exam_code } : {}),
           description: f.description,
@@ -116,6 +118,18 @@ export default function SettingsTab({ exam, questionCount, call, reload, onDelet
         </select>
       </div>
 
+      <fieldset className="group">
+        <legend>Additional registration fields</legend>
+        <p className="help">Name and optional roll/ID remain standard. Add up to 20 extra fields.</p>
+        {f.registration_fields.map((field,i) => <div className="card" key={field.id}>
+          <label>Field label<input className="input" required maxLength={80} value={field.label} onChange={e => set('registration_fields', f.registration_fields.map((x,j)=>j===i?{...x,label:e.target.value}:x))}/></label>
+          <label>Type<select className="input" value={field.type} onChange={e=>set('registration_fields',f.registration_fields.map((x,j)=>j===i?{...x,type:e.target.value}:x))}>{['text','email','tel','number','date','textarea','select'].map(t=><option key={t}>{t}</option>)}</select></label>
+          {field.type==='select' && <label>Options (one per line)<textarea className="input" value={(field.options||[]).join('\n')} onChange={e=>set('registration_fields',f.registration_fields.map((x,j)=>j===i?{...x,options:e.target.value.split('\n')}:x))}/></label>}
+          <label className="check"><input type="checkbox" checked={field.required} onChange={e=>set('registration_fields',f.registration_fields.map((x,j)=>j===i?{...x,required:e.target.checked}:x))}/> Required</label>
+          <button type="button" className="btn ghost" onClick={()=>set('registration_fields',f.registration_fields.filter((_,j)=>j!==i))}>Remove field</button>
+        </div>)}
+        <button type="button" className="btn ghost" disabled={f.registration_fields.length>=20} onClick={()=>set('registration_fields',[...f.registration_fields,{id:'field_'+Date.now().toString(36),label:'',type:'text',required:false,options:[]}])}>Add registration field</button>
+      </fieldset>
       <fieldset className="group">
         <legend>Time and marking</legend>
         <div className="field"><label htmlFor="s-question-time">Time per question (seconds)</label><input id="s-question-time" className="input" type="number" min="0" max="3600" value={f.question_seconds} onChange={e => set('question_seconds', e.target.value)} /><span className="help">0 disables individual timing. Timed questions cannot be revisited.</span></div>
