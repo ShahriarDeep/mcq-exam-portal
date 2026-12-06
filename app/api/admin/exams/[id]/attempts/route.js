@@ -23,7 +23,7 @@ export const GET = route(async (request, { params }) => {
   for (const a of expired) await finalizeAttempt(sql, a, 'time');
 
   const rows = await sql`
-    SELECT id, student_name, student_ref, started_at, finished_at, score, correct, wrong, unanswered,
+    SELECT id, student_name, student_ref, registration_data, started_at, finished_at, score, correct, wrong, unanswered,
            total, mark_correct, violations, end_reason
     FROM attempts
     WHERE exam_id = ${id}
@@ -37,6 +37,7 @@ export const GET = route(async (request, { params }) => {
       id: r.id,
       name: r.student_name,
       ref: r.student_ref,
+      registration: r.registration_data || {},
       startedAt: r.started_at,
       finishedAt: r.finished_at,
       status: done ? 'submitted' : 'in_progress',
