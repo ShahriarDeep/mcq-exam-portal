@@ -55,12 +55,12 @@ export const POST = route(async (request) => {
   }
 
   // Time limit, but never later than the closing time.
-  let endsMs = now + exam.duration_min * 60 * 1000;
+  let endsMs = exam.total_timer ? now + exam.duration_min * 60 * 1000 : Infinity;
   if (exam.closes_at) endsMs = Math.min(endsMs, new Date(exam.closes_at).getTime());
 
   const id = randomUUID();
   const startedAt = new Date(now).toISOString();
-  const endsAt = new Date(endsMs).toISOString();
+  const endsAt = Number.isFinite(endsMs) ? new Date(endsMs).toISOString() : null;
 
   await sql`
     INSERT INTO attempts (id, exam_id, student_name, student_ref, started_at, ends_at, mark_correct, mark_negative)
