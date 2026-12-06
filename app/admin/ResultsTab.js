@@ -68,9 +68,12 @@ export default function ResultsTab({ exam, call, onChanged }) {
   }
 
   function exportCsv() {
+    const fields = new Map();
+    for (const a of data.attempts) for (const [id,f] of Object.entries(a.registration || {})) fields.set(JSON.stringify([id,f.label]),f.label);
+    const keys = [...fields.keys()];
     const head = [
       'Submission ID', 'Name', 'ID', 'Registration details', 'Status', 'Score', 'Total marks', 'Percentage', 'Result',
-      'Correct', 'Wrong', 'Unanswered', 'Warnings', 'Started', 'Submitted',
+      'Correct', 'Wrong', 'Unanswered', 'Warnings', 'Started', 'Submitted', ...keys.map(k=>fields.get(k)),
     ];
     const lines = data.attempts.map((a) =>
       [
@@ -78,7 +81,7 @@ export default function ResultsTab({ exam, call, onChanged }) {
         csvNum(a.score), csvNum(a.totalMarks), csvNum(a.percent),
         csvText(a.passed === null || a.passed === undefined ? '' : a.passed ? 'Pass' : 'Fail'),
         csvNum(a.correct), csvNum(a.wrong), csvNum(a.unanswered), csvNum(a.violations),
-        csvText(fmtDate(a.startedAt)), csvText(fmtDate(a.finishedAt)),
+        csvText(fmtDate(a.startedAt)), csvText(fmtDate(a.finishedAt)), ...keys.map(k=>{const [id,label]=JSON.parse(k);const f=a.registration?.[id];return csvText(f?.label===label?f.value:'');}),
       ].join(',')
     );
     const csv = '\uFEFF' + [head.map(csvText).join(','), ...lines].join('\r\n');
