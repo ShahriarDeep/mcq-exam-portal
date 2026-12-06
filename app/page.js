@@ -320,7 +320,7 @@ function Exam({ initial, onFinished }) {
     const tick = async () => {
       const left = initial.questionDeadline - (Date.now() + offset.current);
       setQuestionLeft(left);
-      if (left <= 0 && !busy) { busy = true; try { onFinished(await api('/api/state')); } catch { busy = false; } }
+      if (left <= 0 && !busy) { busy = true; try { onFinished(await api('/api/state', { headers: { 'x-exam-active': '1' } })); } catch { busy = false; } }
     };
     tick(); const id = setInterval(tick, 250); return () => clearInterval(id);
   }, [timed, initial.questionDeadline, onFinished]);
@@ -654,6 +654,19 @@ function Exam({ initial, onFinished }) {
 /* ------------------------------------------------------------------ */
 
 function Result({ state, onLeave, error }) {
+  const [downloadError, setDownloadError] = useState('');
+  async function downloadResult() {
+    try {
+      const response = await fetch('/api/result-pdf', { headers: { 'x-exam-active': '1' }, cache: 'no-store' });
+      if (!response.ok) throw new Error('Result download unavailable.');
+      const url = URL.createObjectURL(await response.blob());
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'result-' + state.submissionId + '.pdf';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (e) { setDownloadError(e.message); }
+  }
   return (
     <>
       <SiteHeader />
@@ -684,11 +697,13 @@ function Result({ state, onLeave, error }) {
         {state.endReason === 'time' && <p className="hint">Time ran out, so your exam was submitted automatically.</p>}
 
         <div className="form-actions" style={{ marginTop: 20 }}>
-          <a className="btn primary" href="/api/result-pdf">Download result (PDF)</a>
+          <button className="btn primary" onClick={downloadResult}>Download result (PDF)</button>
           <button className="btn ghost" onClick={onLeave}>Back to exams / Start another exam</button>
         </div>
         {error && <p className="notice">{error}</p>}
 
+        {downloadError && <p className="notice">{downloadError}</p>}
+        <p className="help">Download your result before leaving. This screen cannot be reopened after refreshing or closing the tab.</p>
         {state.review ? (
           <ReviewList review={state.review} />
         ) : (
