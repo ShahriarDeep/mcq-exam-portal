@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import QRCode from 'qrcode';
 import { adminApi } from '@/lib/client';
 import StatusBadge from '@/components/StatusBadge';
 import SettingsTab from './SettingsTab';
@@ -54,6 +55,12 @@ export default function ExamEditor({ id, onBack, onAuthLost }) {
 
   const { exam, questions, attemptCount } = data;
   const shareUrl = `${window.location.origin}/?exam=EX-${exam.id}`;
+  async function downloadQR() {
+    try {
+      const url = await QRCode.toDataURL(shareUrl, {width: 768, margin: 4, errorCorrectionLevel: 'M'});
+      const a = document.createElement('a'); a.href = url; a.download = 'exam-EX-' + exam.id + '.png'; a.click();
+    } catch { setShareMessage('Could not generate QR code. Try again.'); }
+  }
   async function shareExam(native = false) {
     try {
       if (native && navigator.share) await navigator.share({ title: exam.title, url: shareUrl });
@@ -67,8 +74,8 @@ export default function ExamEditor({ id, onBack, onAuthLost }) {
       <div className="editor-head">
         <h1 className="page-title">{exam.title}</h1>
         <StatusBadge status={exam.status} />
-        <span className="help">Exam code: EX-{exam.id}</span>
-        <button className="btn ghost small" onClick={async () => { try { await navigator.clipboard.writeText(`EX-${exam.id}`); setError(''); } catch { setError('Copy the displayed exam code manually.'); } }}>Copy exam code</button>
+        <span className="help">Exam code: {exam.exam_code || `EX-${exam.id}`}</span>
+        <button className="btn ghost small" onClick={async () => { try { await navigator.clipboard.writeText(exam.exam_code || `EX-${exam.id}`); setError(''); } catch { setError('Copy the displayed exam code manually.'); } }}>Copy exam code</button>
       </div>
 
       <div className="card" style={{ marginBottom: 16 }}>
@@ -90,6 +97,7 @@ export default function ExamEditor({ id, onBack, onAuthLost }) {
         <div className="form-actions">
           <button className="btn primary" onClick={() => shareExam()}>Copy exam link</button>
           <button className="btn ghost" onClick={() => shareExam(true)}>Share exam</button>
+          <button className="btn ghost" onClick={downloadQR}>Download QR code</button>
           <a className="btn ghost" href={`https://wa.me/?text=${encodeURIComponent(exam.title + '\n' + shareUrl)}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>
         </div>
         {shareMessage && <p className="help" role="status">{shareMessage}</p>}

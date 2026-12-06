@@ -13,9 +13,14 @@ const fromLocalInput = (value) => (value ? new Date(value).toISOString() : null)
 
 export default function SettingsTab({ exam, questionCount, call, reload, onDeleted }) {
   const [f, setF] = useState(() => ({
+    ref_mode: exam.ref_mode || 'optional',
+    registration_fields: exam.registration_fields || [],
     title: exam.title,
+    exam_code: exam.exam_code || `EX-${exam.id}`,
     description: exam.description,
     status: exam.status,
+    total_timer: exam.total_timer !== false,
+    question_seconds: String(exam.question_seconds || 0),
     duration_min: String(exam.duration_min),
     marks_correct: String(exam.marks_correct),
     marks_negative: String(exam.marks_negative),
@@ -49,9 +54,14 @@ export default function SettingsTab({ exam, questionCount, call, reload, onDelet
       await call(`/api/admin/exams/${exam.id}`, {
         method: 'PATCH',
         body: {
+          ref_mode: f.ref_mode,
+          registration_fields: f.registration_fields,
           title: f.title,
+          ...(f.exam_code !== (exam.exam_code || `EX-${exam.id}`) ? { exam_code: f.exam_code } : {}),
           description: f.description,
           status: f.status,
+          total_timer: f.total_timer,
+          question_seconds: Number(f.question_seconds),
           duration_min: Number(f.duration_min),
           marks_correct: Number(f.marks_correct),
           marks_negative: Number(f.marks_negative || 0),
@@ -96,6 +106,7 @@ export default function SettingsTab({ exam, questionCount, call, reload, onDelet
         <label htmlFor="s-title">Exam title</label>
         <input id="s-title" className="input" value={f.title} maxLength={200} onChange={(e) => set('title', e.target.value)} />
       </div>
+      <div className="field"><label htmlFor="s-public-code">Public exam code</label><input id="s-public-code" className="input" maxLength={40} value={f.exam_code} onChange={e => set('exam_code', e.target.value.toUpperCase())} /><span className="help">Unique code for search. Original EX-number links remain valid.</span></div>
       <div className="field">
         <label htmlFor="s-desc">Description (shown to students)</label>
         <textarea id="s-desc" className="input" value={f.description} maxLength={2000} onChange={(e) => set('description', e.target.value)} />
@@ -110,11 +121,25 @@ export default function SettingsTab({ exam, questionCount, call, reload, onDelet
       </div>
 
       <fieldset className="group">
+        <legend>Additional registration fields</legend>
+        <p className="help">Name remains required for identification. Add up to 20 extra fields.</p><label>Roll number / ID<select className="input" value={f.ref_mode} onChange={e=>set("ref_mode",e.target.value)}><option value="required">Required</option><option value="optional">Optional</option><option value="hidden">Hidden</option></select></label>
+        {f.registration_fields.map((field,i) => <div className="card" key={field.id}>
+          <label>Field label<input className="input" required maxLength={80} value={field.label} onChange={e => set('registration_fields', f.registration_fields.map((x,j)=>j===i?{...x,label:e.target.value}:x))}/></label>
+          <label>Type<select className="input" value={field.type} onChange={e=>set('registration_fields',f.registration_fields.map((x,j)=>j===i?{...x,type:e.target.value}:x))}>{['text','email','tel','number','date','textarea','select'].map(t=><option key={t}>{t}</option>)}</select></label>
+          {field.type==='select' && <label>Options (one per line)<textarea className="input" value={(field.options||[]).join('\n')} onChange={e=>set('registration_fields',f.registration_fields.map((x,j)=>j===i?{...x,options:e.target.value.split('\n')}:x))}/></label>}
+          <label className="check"><input type="checkbox" checked={field.required} onChange={e=>set('registration_fields',f.registration_fields.map((x,j)=>j===i?{...x,required:e.target.checked}:x))}/> Required</label>
+          <div className="form-actions">{[-1,1].map(step=><button key={step} type="button" className="btn ghost" disabled={i+step<0||i+step>=f.registration_fields.length} onClick={()=>{const next=[...f.registration_fields]; [next[i],next[i+step]]=[next[i+step],next[i]]; set('registration_fields',next);}}>{step<0?'Move up':'Move down'}</button>)}<button type="button" className="btn ghost" onClick={()=>set('registration_fields',f.registration_fields.filter((_,j)=>j!==i))}>Remove field</button></div>
+        </div>)}
+        <button type="button" className="btn ghost" disabled={f.registration_fields.length>=20} onClick={()=>set('registration_fields',[...f.registration_fields,{id:'field_'+Date.now().toString(36),label:'',type:'text',required:false,options:[]}])}>Add registration field</button>
+      </fieldset>
+      <fieldset className="group">
         <legend>Time and marking</legend>
+        <div className="field"><label htmlFor="s-question-time">Time per question (seconds)</label><input id="s-question-time" className="input" type="number" min="0" max="3600" value={f.question_seconds} onChange={e => set('question_seconds', e.target.value)} /><span className="help">0 disables individual timing. Timed questions cannot be revisited.</span></div>
+        <label className="check"><input type="checkbox" checked={f.total_timer} onChange={e => set('total_timer', e.target.checked)} /> Enable total exam timer</label>
         <div className="row">
           <div className="field">
             <label htmlFor="s-dur">Time limit (minutes)</label>
-            <input id="s-dur" className="input" type="number" min="1" max="600" value={f.duration_min} onChange={(e) => set('duration_min', e.target.value)} />
+            <input id="s-dur" disabled={!f.total_timer} className="input" type="number" min="1" max="600" value={f.duration_min} onChange={(e) => set('duration_min', e.target.value)} />
           </div>
           <div className="field">
             <label htmlFor="s-mc">Marks for each correct answer</label>

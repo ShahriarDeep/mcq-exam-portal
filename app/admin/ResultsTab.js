@@ -10,7 +10,7 @@ const fmtDate = (d) =>
 
 const csvText = (v) => {
   let s = v === null || v === undefined ? '' : String(v);
-  if (/^[=+\-@]/.test(s)) s = "'" + s; // stops spreadsheet formulas in names
+  if (/^[\s\u0000-\u001f]*[=+\-@]/.test(s)) s = "'" + s; // stops spreadsheet formulas in names
   return `"${s.replace(/"/g, '""')}"`;
 };
 const csvNum = (v) => (v === null || v === undefined ? '' : String(v));
@@ -30,6 +30,7 @@ export default function ResultsTab({ exam, call, onChanged }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [sheet, setSheet] = useState(null);
+  const [query, setQuery] = useState('');
   const [sort, setSort] = useState('latest');
 
   const load = useCallback(async () => {
@@ -67,17 +68,20 @@ export default function ResultsTab({ exam, call, onChanged }) {
   }
 
   function exportCsv() {
+    const fields = new Map();
+    for (const a of data.attempts) for (const [id,f] of Object.entries(a.registration || {})) fields.set(JSON.stringify([id,f.label]),f.label);
+    const keys = [...fields.keys()];
     const head = [
-      'Name', 'ID', 'Status', 'Score', 'Total marks', 'Percentage', 'Result',
-      'Correct', 'Wrong', 'Unanswered', 'Warnings', 'Started', 'Submitted',
+      'Submission ID', 'Name', 'ID', 'Registration details', 'Status', 'Score', 'Total marks', 'Percentage', 'Result',
+      'Correct', 'Wrong', 'Unanswered', 'Warnings', 'Started', 'Submitted', ...keys.map(k=>fields.get(k)),
     ];
     const lines = data.attempts.map((a) =>
       [
-        csvText(a.name), csvText(a.ref), csvText(a.status === 'submitted' ? 'Submitted' : 'In progress'),
+        csvText(a.id), csvText(a.name), csvText(a.ref), csvText(Object.values(a.registration || {}).map(f => `${f.label}: ${f.value}`).join('; ')), csvText(a.status === 'submitted' ? 'Submitted' : 'In progress'),
         csvNum(a.score), csvNum(a.totalMarks), csvNum(a.percent),
         csvText(a.passed === null || a.passed === undefined ? '' : a.passed ? 'Pass' : 'Fail'),
         csvNum(a.correct), csvNum(a.wrong), csvNum(a.unanswered), csvNum(a.violations),
-        csvText(fmtDate(a.startedAt)), csvText(fmtDate(a.finishedAt)),
+        csvText(fmtDate(a.startedAt)), csvText(fmtDate(a.finishedAt)), ...keys.map(k=>{const [id,label]=JSON.parse(k);const f=a.registration?.[id];return csvText(f?.label===label?f.value:'');}),
       ].join(',')
     );
     const csv = '\uFEFF' + [head.map(csvText).join(','), ...lines].join('\r\n');
@@ -99,7 +103,7 @@ export default function ResultsTab({ exam, call, onChanged }) {
   const hasPass = exam.pass_percent > 0;
   const passCount = done.filter((a) => a.passed === true).length;
 
-  const rows = [...data.attempts].sort((a, b) =>
+  const rows = data.attempts.filter(a => [a.id,a.name,a.ref,...Object.values(a.registration || {}).map(f=>f.value)].some(v=>String(v??'').toLowerCase().includes(query.trim().toLowerCase()))).sort((a, b) =>
     sort === 'score'
       ? (b.score ?? -Infinity) - (a.score ?? -Infinity)
       : new Date(b.startedAt) - new Date(a.startedAt)
@@ -124,6 +128,8 @@ export default function ResultsTab({ exam, call, onChanged }) {
               <button className="btn ghost small" onClick={() => setSheet(null)}>Close</button>
             </div>
           </div>
+          <p className="help">Submission ID: {sheet.id}</p>
+          {Object.entries(sheet.registration || {}).map(([id,f])=><p key={id}><strong>{f.label}:</strong> {f.value}</p>)}
           <p className="score">{fmtNum(sheet.score)} out of {fmtNum(sheet.totalMarks)}</p>
           <p className="score-sub" style={{ marginBottom: 12 }}>
             {fmtNum(sheet.percent)}%. {sheet.correct} correct, {sheet.wrong} wrong, {sheet.unanswered} not answered.
@@ -161,7 +167,8 @@ export default function ResultsTab({ exam, call, onChanged }) {
       </div>
 
       <div className="section-head" style={{ marginTop: 8 }}>
-        <h2>Answer sheets ({data.attempts.length})</h2>
+        <h2>Answer sheets ({rows.length} of {data.attempts.length})</h2>
+        <input className="input" type="search" aria-label="Search submissions" placeholder="Search submission ID, name, roll or registration…" value={query} onChange={e=>setQuery(e.target.value)}/>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           <select className="input" style={{ width: 'auto' }} value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort">
             <option value="latest">Latest first</option>
@@ -174,14 +181,14 @@ export default function ResultsTab({ exam, call, onChanged }) {
       </div>
 
       {rows.length === 0 ? (
-        <p className="muted">No one has taken this exam yet.</p>
+        <p className="muted">No matching submissions.</p>
       ) : (
         <div className="table-wrap">
           <table className="table">
             <thead>
               <tr>
                 <th>Name</th>
-                <th>ID</th>
+                <th>ID</th><th>Submission ID</th>
                 <th className="num">Score</th>
                 <th className="num">%</th>
                 <th>Result</th>
@@ -195,7 +202,7 @@ export default function ResultsTab({ exam, call, onChanged }) {
               {rows.map((a) => (
                 <tr key={a.id}>
                   <td><strong>{a.name}</strong></td>
-                  <td>{a.ref}</td>
+                  <td>{a.ref}</td><td style={{overflowWrap:'anywhere'}}>{a.id}</td>
                   <td className="num">
                     {a.score === null ? '-' : `${fmtNum(a.score)} / ${fmtNum(a.totalMarks)}`}
                   </td>

@@ -80,7 +80,7 @@ export default function Portal() {
         setExams(list.exams);
         const code = new URLSearchParams(window.location.search).get('exam')?.trim().toUpperCase();
         if (code) {
-          const match = list.exams.find(e => `EX-${e.id}` === code);
+          const match = list.exams.find(e => (`EX-${e.id}` === code || e.exam_code === code));
           if (match && windowState(match) === 'open') setPicked(match);
           else setError('This shared exam is unavailable or not open yet.');
         }
@@ -96,8 +96,8 @@ export default function Portal() {
     load();
   }, [load]);
 
-  async function begin(examId, name, ref, code) {
-    const s = await api('/api/start', { method: 'POST', body: { examId, name, ref, code } });
+  async function begin(examId, name, ref, code, registration) {
+    const s = await api('/api/start', { method: 'POST', body: { examId, name, ref, code, registration } });
     setState(s);
   }
 
@@ -135,7 +135,7 @@ export default function Portal() {
     );
   }
 
-  if (state.status === 'running') return <Exam initial={state} onFinished={setState} />;
+  if (state.status === 'running') return <Exam key={state.questionDeadline || 'normal'} initial={state} onFinished={setState} />;
   if (state.status === 'finished') return <Result state={state} onLeave={leave} error={error} />;
 
   return (
@@ -155,7 +155,7 @@ export default function Portal() {
 function Home({ exams, onPick, error }) {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
-  const visible = exams.filter(e => (filter === 'all' || windowState(e) === filter) && (`${e.title} ${e.description || ''}`.toLowerCase().includes(query.toLowerCase().trim()) || `EX-${e.id}`.toLowerCase() === query.toLowerCase().trim()));
+  const visible = exams.filter(e => (filter === 'all' || windowState(e) === filter) && (`${e.title} ${e.description || ''}`.toLowerCase().includes(query.toLowerCase().trim()) || (`EX-${e.id}`.toLowerCase() === query.toLowerCase().trim() || e.exam_code?.toLowerCase() === query.toLowerCase().trim())));
   return (
     <main className="page wide">
       <section className="hero"><div className="eyebrow">ASSESSMENT WORKSPACE</div><h1>Make every answer count.</h1><p>Find your assessment, prepare with confidence, and track your performance.</p><div className="hero-metrics"><span><b>{exams.filter(e => windowState(e) === 'open').length}</b> Open exams</span><span><b>{exams.length}</b> Published assessments</span></div></section>
@@ -173,10 +173,10 @@ function Home({ exams, onPick, error }) {
               return (
                 <li key={e.id} className="exam-card">
                   <div>
-                    <span className={"availability " + w}>{w === "open" ? "Open now" : w === "soon" ? "Upcoming" : "Closed"}</span><h2>{e.title}</h2><p className="exam-meta">Exam code: EX-{e.id}</p>
+                    <span className={"availability " + w}>{w === "open" ? "Open now" : w === "soon" ? "Upcoming" : "Closed"}</span><h2>{e.title}</h2><p className="exam-meta">Exam code: {e.exam_code || `EX-${e.id}`}</p>
                     {e.description && <p className="muted">{e.description}</p>}
                     <p className="exam-meta">
-                      {e.question_count} questions, {e.duration_min} minutes,{' '}
+                      {e.question_count} questions, {e.total_timer ? `${e.duration_min} minutes` : 'No total time limit'},{' '}
                       {fmtNum(e.question_count * e.marks_correct)} marks
                       {e.marks_negative > 0
                         ? `, minus ${fmtNum(e.marks_negative)} for each wrong answer`
@@ -203,6 +203,7 @@ function Home({ exams, onPick, error }) {
 /* ------------------------------------------------------------------ */
 
 function StartExam({ exam, onBack, onStart }) {
+  const [registration, setRegistration] = useState({});
   const [name, setName] = useState('');
   const [ref, setRef] = useState('');
   const [code, setCode] = useState('');
@@ -214,7 +215,7 @@ function StartExam({ exam, onBack, onStart }) {
     setBusy(true);
     setError('');
     try {
-      await onStart(exam.id, name, ref, code);
+      await onStart(exam.id, name, ref, code, registration);
     } catch (err) {
       setError(err.message);
       setBusy(false);
@@ -227,7 +228,7 @@ function StartExam({ exam, onBack, onStart }) {
       <h1 className="page-title" style={{ marginTop: 12 }}>{exam.title}</h1>
       {exam.description && <p className="lead" style={{ marginBottom: 8 }}>{exam.description}</p>}
       <p className="lead">
-        {exam.question_count} questions in {exam.duration_min} minutes,{' '}
+        {exam.question_count} questions {exam.total_timer ? `in ${exam.duration_min} minutes` : 'without a total time limit'},{' '}
         {fmtNum(exam.question_count * exam.marks_correct)} marks in total.
         {exam.pass_percent > 0 ? ` Pass mark: ${fmtNum(exam.pass_percent)}%.` : ''}
       </p>
@@ -236,10 +237,10 @@ function StartExam({ exam, onBack, onStart }) {
         {markingText(exam.marks_correct, exam.marks_negative).map((line) => (
           <li key={line}>{line}</li>
         ))}
-        <li>The timer starts when you press Start exam. It cannot be paused.</li>
+        {exam.total_timer && <li>The timer starts when you press Start exam. It cannot be paused.</li>}
         <li>Pick an option and press Next to save it. A saved answer is locked.</li>
-        <li>Press Next without picking to skip. You can return to skipped questions before time runs out.</li>
-        <li>The exam submits itself when the timer reaches zero.</li>
+        <li>{exam.question_seconds > 0 ? `Each question has ${exam.question_seconds} seconds. Skipped and expired questions cannot be revisited.` : 'Press Next without picking to skip. You can return to skipped questions before time runs out.'}</li>
+        {(exam.total_timer || exam.closes_at) && <li>The exam submits itself when the deadline is reached.</li>}
         {exam.closes_at && <li>This exam closes at {when(exam.closes_at)}. Your time ends then at the latest.</li>}
         {exam.detect_cheating && (
           <>
@@ -261,10 +262,14 @@ function StartExam({ exam, onBack, onStart }) {
             autoComplete="name" onChange={(e) => setName(e.target.value)}
           />
         </div>
-        <div className="field">
-          <label htmlFor="ref">Roll number or ID (optional)</label>
-          <input id="ref" className="input" value={ref} maxLength={40} onChange={(e) => setRef(e.target.value)} />
-        </div>
+        {exam.ref_mode !== "hidden" && <div className="field">
+          <label htmlFor="ref">Roll number or ID {exam.ref_mode === "required" ? "(required)" : "(optional)"}</label>
+          <input id="ref" className="input" required={exam.ref_mode === "required"} value={ref} maxLength={40} onChange={(e) => setRef(e.target.value)} />
+        </div>}
+        {(exam.registration_fields || []).map(f => {
+          const props = {id:f.id,className:'input',required:f.required,value:registration[f.id]||'',onChange:e=>setRegistration(prev=>({...prev,[f.id]:e.target.value}))};
+          return <div className="field" key={f.id}><label htmlFor={f.id}>{f.label}{f.required?' (required)':' (optional)'}</label>{f.type==='select'?<select {...props}><option value="">Choose…</option>{f.options.map((o,i)=><option key={i}>{o}</option>)}</select>:f.type==='textarea'?<textarea {...props} maxLength={500}/>:<input {...props} type={f.type} maxLength={500}/>}</div>;
+        })}
         {exam.needs_code && (
           <div className="field">
             <label htmlFor="code">Access code</label>
@@ -302,15 +307,27 @@ function Exam({ initial, onFinished }) {
   const [selected, setSelected] = useState(null); // original option index
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
-  const [remaining, setRemaining] = useState(() => endsAt - (Date.now() + offset.current));
+  const [remaining, setRemaining] = useState(() => endsAt == null ? Infinity : endsAt - (Date.now() + offset.current));
   const [confirming, setConfirming] = useState(false);
   const [violations, setViolations] = useState(proctor.violations);
   const [warn, setWarn] = useState(null); // { violations, max }
   const [needFs, setNeedFs] = useState(false);
 
-  const answeredCount = questions.filter((q) => answered[q.id] !== undefined).length;
+  const answeredCount = Object.keys(answered).length;
   const open = total - answeredCount;
-  const over = remaining <= 0;
+  const [questionLeft, setQuestionLeft] = useState(Infinity);
+  const timed = initial.questionDeadline != null;
+  useEffect(() => {
+    if (!timed) return;
+    let busy = false;
+    const tick = async () => {
+      const left = initial.questionDeadline - (Date.now() + offset.current);
+      setQuestionLeft(left);
+      if (left <= 0 && !busy) { busy = true; try { onFinished(await api('/api/state')); } catch { busy = false; } }
+    };
+    tick(); const id = setInterval(tick, 250); return () => clearInterval(id);
+  }, [timed, initial.questionDeadline, onFinished]);
+  const over = remaining <= 0 || questionLeft <= 0;
   const q = current >= 0 ? questions[current] : null;
   const fsRequired = proctor.detect && proctor.fullscreen;
 
@@ -329,7 +346,7 @@ function Exam({ initial, onFinished }) {
   /* timer */
   useEffect(() => {
     const id = setInterval(() => {
-      const left = endsAt - (Date.now() + offset.current);
+      const left = endsAt == null ? Infinity : endsAt - (Date.now() + offset.current);
       setRemaining(left);
       if (left <= 0) finish();
     }, 500);
@@ -455,6 +472,7 @@ function Exam({ initial, onFinished }) {
     if (saving || over || current < 0) return;
     setMessage('');
 
+    if (timed) { setSaving(true); try { onFinished(await api('/api/answer', { method: 'POST', body: { qid: questions[current].id, choice: selected } })); } catch(e) { setMessage(e.message); } finally { setSaving(false); } return; }
     // Nothing picked: skip to the next open question.
     if (selected === null) {
       const n = nextOpen(current, questions, answered);
@@ -491,7 +509,7 @@ function Exam({ initial, onFinished }) {
           <div>
             <div className="exam-name">{initial.examTitle}</div>
             <div className="exam-progress">
-              {q ? `Question ${current + 1} of ${total}` : 'All questions answered'}
+              {q ? `Question ${timed ? initial.questionCursor + 1 : current + 1} of ${total}` : 'All questions answered'}
               {proctor.detect && violations > 0 && (
                 <span className="warn-chip">
                   Warnings: {violations}{proctor.max > 0 ? ` of ${proctor.max}` : ''}
@@ -499,12 +517,13 @@ function Exam({ initial, onFinished }) {
               )}
             </div>
           </div>
+          {timed && <div className="timer" role="timer">Question: {Number.isFinite(questionLeft) ? formatTime(questionLeft) : '…'}</div>}
           <div
             className={'timer' + (remaining < 5 * 60 * 1000 ? ' low' : '')}
             role="timer"
             aria-label="Time left"
           >
-            {formatTime(remaining)}
+            {Number.isFinite(remaining) ? formatTime(remaining) : 'Untimed'}
           </div>
         </div>
       </header>
@@ -566,7 +585,7 @@ function Exam({ initial, onFinished }) {
                   key={item.id}
                   type="button"
                   className={'bubble ' + (isDone ? 'done' : 'todo') + (i === current ? ' current' : '')}
-                  disabled={isDone || over}
+                  disabled={timed || isDone || over}
                   onClick={() => goTo(i)}
                   aria-label={`Question ${i + 1}, ${isDone ? 'answered' : 'not answered'}`}
                   aria-current={i === current ? 'step' : undefined}

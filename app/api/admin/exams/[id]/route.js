@@ -37,10 +37,19 @@ export const PATCH = route(async (request, { params }) => {
     if (!n) return fail('Add at least one question before publishing.');
   }
 
+  if (v.exam_code) {
+    const duplicate = await sql`SELECT id FROM exams WHERE exam_code = ${v.exam_code} AND id <> ${id}`;
+    if (duplicate.length) return fail('Exam code is already in use.', 409);
+  }
   const rows = await sql`
     UPDATE exams SET
+      exam_code = COALESCE(${v.exam_code ?? null}::text, exam_code),
       title = COALESCE(${v.title ?? null}::text, title),
       description = COALESCE(${v.description ?? null}::text, description),
+      ref_mode = COALESCE(${v.ref_mode ?? null}::text, ref_mode),
+      registration_fields = COALESCE(${v.registration_fields === undefined ? null : JSON.stringify(v.registration_fields)}::jsonb, registration_fields),
+      question_seconds = COALESCE(${v.question_seconds ?? null}::int, question_seconds),
+      total_timer = COALESCE(${v.total_timer ?? null}::boolean, total_timer),
       duration_min = COALESCE(${v.duration_min ?? null}::int, duration_min),
       marks_correct = COALESCE(${v.marks_correct ?? null}::float8, marks_correct),
       marks_negative = COALESCE(${v.marks_negative ?? null}::float8, marks_negative),
