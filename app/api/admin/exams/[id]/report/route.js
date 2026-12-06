@@ -24,7 +24,7 @@ export const GET = route(async (request, { params }) => {
   for (const a of expired) await finalizeAttempt(sql, a, 'time');
 
   const rows = await sql`
-    SELECT student_name, student_ref, finished_at, score, total, mark_correct, violations
+    SELECT id, registration_data, student_name, student_ref, finished_at, score, total, mark_correct, violations
     FROM attempts WHERE exam_id = ${id}`;
 
   const done = rows.filter((r) => r.finished_at);
@@ -32,6 +32,8 @@ export const GET = route(async (request, { params }) => {
     const totalMarks = Math.round(r.total * r.mark_correct * 100) / 100;
     const percent = percentOf(r.score, totalMarks);
     return {
+      id: r.id,
+      registration: r.registration_data || {},
       name: r.student_name,
       ref: r.student_ref,
       score: r.score,
