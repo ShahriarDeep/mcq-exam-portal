@@ -262,10 +262,10 @@ function StartExam({ exam, onBack, onStart }) {
             autoComplete="name" onChange={(e) => setName(e.target.value)}
           />
         </div>
-        <div className="field">
-          <label htmlFor="ref">Roll number or ID (optional)</label>
-          <input id="ref" className="input" value={ref} maxLength={40} onChange={(e) => setRef(e.target.value)} />
-        </div>
+        {exam.ref_mode !== "hidden" && <div className="field">
+          <label htmlFor="ref">Roll number or ID {exam.ref_mode === "required" ? "(required)" : "(optional)"}</label>
+          <input id="ref" className="input" required={exam.ref_mode === "required"} value={ref} maxLength={40} onChange={(e) => setRef(e.target.value)} />
+        </div>}
         {(exam.registration_fields || []).map(f => {
           const props = {id:f.id,className:'input',required:f.required,value:registration[f.id]||'',onChange:e=>setRegistration(prev=>({...prev,[f.id]:e.target.value}))};
           return <div className="field" key={f.id}><label htmlFor={f.id}>{f.label}{f.required?' (required)':' (optional)'}</label>{f.type==='select'?<select {...props}><option value="">Choose…</option>{f.options.map((o,i)=><option key={i}>{o}</option>)}</select>:f.type==='textarea'?<textarea {...props} maxLength={500}/>:<input {...props} type={f.type} maxLength={500}/>}</div>;
