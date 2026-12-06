@@ -80,7 +80,7 @@ export default function Portal() {
         setExams(list.exams);
         const code = new URLSearchParams(window.location.search).get('exam')?.trim().toUpperCase();
         if (code) {
-          const match = list.exams.find(e => `EX-${e.id}` === code);
+          const match = list.exams.find(e => (`EX-${e.id}` === code || e.exam_code === code));
           if (match && windowState(match) === 'open') setPicked(match);
           else setError('This shared exam is unavailable or not open yet.');
         }
@@ -155,7 +155,7 @@ export default function Portal() {
 function Home({ exams, onPick, error }) {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
-  const visible = exams.filter(e => (filter === 'all' || windowState(e) === filter) && (`${e.title} ${e.description || ''}`.toLowerCase().includes(query.toLowerCase().trim()) || `EX-${e.id}`.toLowerCase() === query.toLowerCase().trim()));
+  const visible = exams.filter(e => (filter === 'all' || windowState(e) === filter) && (`${e.title} ${e.description || ''}`.toLowerCase().includes(query.toLowerCase().trim()) || (`EX-${e.id}`.toLowerCase() === query.toLowerCase().trim() || e.exam_code?.toLowerCase() === query.toLowerCase().trim())));
   return (
     <main className="page wide">
       <section className="hero"><div className="eyebrow">ASSESSMENT WORKSPACE</div><h1>Make every answer count.</h1><p>Find your assessment, prepare with confidence, and track your performance.</p><div className="hero-metrics"><span><b>{exams.filter(e => windowState(e) === 'open').length}</b> Open exams</span><span><b>{exams.length}</b> Published assessments</span></div></section>
@@ -173,7 +173,7 @@ function Home({ exams, onPick, error }) {
               return (
                 <li key={e.id} className="exam-card">
                   <div>
-                    <span className={"availability " + w}>{w === "open" ? "Open now" : w === "soon" ? "Upcoming" : "Closed"}</span><h2>{e.title}</h2><p className="exam-meta">Exam code: EX-{e.id}</p>
+                    <span className={"availability " + w}>{w === "open" ? "Open now" : w === "soon" ? "Upcoming" : "Closed"}</span><h2>{e.title}</h2><p className="exam-meta">Exam code: {e.exam_code || `EX-${e.id}`}</p>
                     {e.description && <p className="muted">{e.description}</p>}
                     <p className="exam-meta">
                       {e.question_count} questions, {e.duration_min} minutes,{' '}
