@@ -13,6 +13,7 @@ export default function ExamEditor({ id, onBack, onAuthLost }) {
   const [data, setData] = useState(null); // { exam, questions, attemptCount }
   const [tab, setTab] = useState('settings');
   const [error, setError] = useState('');
+  const [publishing, setPublishing] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -26,6 +27,20 @@ export default function ExamEditor({ id, onBack, onAuthLost }) {
   useEffect(() => {
     load();
   }, [load]);
+
+  async function changeStatus(status) {
+    if (!window.confirm(status === 'published' ? 'Publish this exam using its saved settings?' : 'Close this exam to new students? Existing results are kept.')) return;
+    setPublishing(true);
+    setError('');
+    try {
+      await call(`/api/admin/exams/${id}`, { method: 'PATCH', body: { status } });
+      await load();
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setPublishing(false);
+    }
+  }
 
   if (!data) {
     return (
@@ -46,6 +61,18 @@ export default function ExamEditor({ id, onBack, onAuthLost }) {
         <StatusBadge status={exam.status} />
       </div>
 
+      <div className="card" style={{ marginBottom: 16 }}>
+        <div className="form-actions">
+          {exam.status !== 'published' ? (
+            <button className="btn primary" disabled={publishing || !questions.length} onClick={() => changeStatus('published')}>Publish exam</button>
+          ) : (
+            <button className="btn ghost" disabled={publishing} onClick={() => changeStatus('closed')}>Unpublish / close exam</button>
+          )}
+          <button className="btn ghost" onClick={() => setTab('questions')}>Manage questions</button>
+        </div>
+        <p className="help">{!questions.length ? 'Add at least one question before publishing.' : 'Publishing uses saved settings. Save any settings changes first. Scheduled opening and closing times still apply.'}</p>
+        {error && <p className="notice" role="alert">{error}</p>}
+      </div>
       <div className="tabs" role="tablist">
         {[
           ['settings', 'Settings'],
@@ -64,7 +91,7 @@ export default function ExamEditor({ id, onBack, onAuthLost }) {
 
       {tab === 'settings' && (
         <SettingsTab
-          exam={exam} questionCount={questions.length} call={call} reload={load} onDeleted={onBack}
+          key={exam.status} exam={exam} questionCount={questions.length} call={call} reload={load} onDeleted={onBack}
         />
       )}
       {tab === 'questions' && (
