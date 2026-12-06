@@ -14,6 +14,7 @@ const fromLocalInput = (value) => (value ? new Date(value).toISOString() : null)
 export default function SettingsTab({ exam, questionCount, call, reload, onDeleted }) {
   const [f, setF] = useState(() => ({
     title: exam.title,
+    exam_code: exam.exam_code || `EX-${exam.id}`,
     description: exam.description,
     status: exam.status,
     duration_min: String(exam.duration_min),
@@ -50,6 +51,7 @@ export default function SettingsTab({ exam, questionCount, call, reload, onDelet
         method: 'PATCH',
         body: {
           title: f.title,
+          ...(f.exam_code !== (exam.exam_code || `EX-${exam.id}`) ? { exam_code: f.exam_code } : {}),
           description: f.description,
           status: f.status,
           duration_min: Number(f.duration_min),
@@ -96,6 +98,7 @@ export default function SettingsTab({ exam, questionCount, call, reload, onDelet
         <label htmlFor="s-title">Exam title</label>
         <input id="s-title" className="input" value={f.title} maxLength={200} onChange={(e) => set('title', e.target.value)} />
       </div>
+      <div className="field"><label htmlFor="s-public-code">Public exam code</label><input id="s-public-code" className="input" maxLength={40} value={f.exam_code} onChange={e => set('exam_code', e.target.value.toUpperCase())} /><span className="help">Unique code for search. Original EX-number links remain valid.</span></div>
       <div className="field">
         <label htmlFor="s-desc">Description (shown to students)</label>
         <textarea id="s-desc" className="input" value={f.description} maxLength={2000} onChange={(e) => set('description', e.target.value)} />
