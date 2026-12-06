@@ -31,7 +31,7 @@ export const POST = route(async (request) => {
     SET answers = answers || jsonb_build_object(${key}::text, ${choice}::int)
     WHERE id = ${attemptId}
       AND finished_at IS NULL
-      AND ends_at > ${nowIso}::timestamptz
+      AND (ends_at IS NULL OR ends_at > ${nowIso}::timestamptz)
       AND (answers ->> ${key}::text) IS NULL
     RETURNING id`;
 
