@@ -3,6 +3,8 @@
 import { useState } from 'react';
 
 const LETTERS = 'ABCDEF';
+const CSV_TEMPLATE = 'question,A,B,C,D,answer\nShe ___ to school every day.,go,goes,going,gone,B';
+const TXT_TEMPLATE = '1. She ___ to school every day.\nA) go\nB) goes\nC) going\nD) gone\nAnswer: B';
 
 function QuestionForm({ initial, busy, onSave, onCancel }) {
   const [text, setText] = useState(initial?.text || '');
@@ -72,6 +74,16 @@ export default function QuestionsTab({ examId, questions, attemptCount, call, re
   const [replace, setReplace] = useState(false);
   const [importMsg, setImportMsg] = useState(null); // { ok, text, errors }
 
+  const [copyMessage, setCopyMessage] = useState('');
+  async function copyTemplate(template, label) {
+    try {
+      await navigator.clipboard.writeText(template);
+      setCopyMessage(label + ' format copied.');
+    } catch {
+      setCopyMessage('Clipboard unavailable. Select and copy the example below manually.');
+    }
+  }
+
   async function saveQuestion(values, qid) {
     setBusy(true);
     setError('');
@@ -139,12 +151,17 @@ export default function QuestionsTab({ examId, questions, attemptCount, call, re
         <p className="help" style={{ marginBottom: 12 }}>
           Upload a .csv or .txt file, or paste the text below. Nothing is imported if any question has a problem.
         </p>
-        <details className="formats">
+        <div className="form-actions">
+          <button type="button" className="btn ghost" onClick={() => copyTemplate(TXT_TEMPLATE, 'TXT')}>Copy TXT question format</button>
+          <button type="button" className="btn ghost" onClick={() => copyTemplate(CSV_TEMPLATE, 'CSV')}>Copy CSV question format</button>
+        </div>
+        {copyMessage && <p className="help" role="status">{copyMessage}</p>}
+        <details className="formats" open>
           <summary>File formats</summary>
           <p>CSV: first row is the header. The last column is the answer letter.</p>
-          <pre>{`question,A,B,C,D,answer\nShe ___ to school every day.,go,goes,going,gone,B`}</pre>
+          <pre>{CSV_TEMPLATE}</pre>
           <p>TXT: question, options, then an Answer line. Numbering and blank lines are optional.</p>
-          <pre>{`1. She ___ to school every day.\nA) go\nB) goes\nC) going\nD) gone\nAnswer: B`}</pre>
+          <pre>{TXT_TEMPLATE}</pre>
         </details>
         <div className="field">
           <label htmlFor="file">Choose a file</label>
@@ -155,7 +172,7 @@ export default function QuestionsTab({ examId, questions, attemptCount, call, re
           <label htmlFor="paste">Or paste the questions here</label>
           <textarea
             id="paste" className="input" rows={6} value={importText}
-            onChange={(e) => { setImportText(e.target.value); setImportMsg(null); }}
+            onChange={(e) => { setImportText(e.target.value); setImportName(''); setImportMsg(null); }}
           />
         </div>
         <label className="check">
