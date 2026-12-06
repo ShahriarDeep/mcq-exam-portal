@@ -96,8 +96,8 @@ export default function Portal() {
     load();
   }, [load]);
 
-  async function begin(examId, name, ref, code) {
-    const s = await api('/api/start', { method: 'POST', body: { examId, name, ref, code } });
+  async function begin(examId, name, ref, code, registration) {
+    const s = await api('/api/start', { method: 'POST', body: { examId, name, ref, code, registration } });
     setState(s);
   }
 
@@ -203,6 +203,7 @@ function Home({ exams, onPick, error }) {
 /* ------------------------------------------------------------------ */
 
 function StartExam({ exam, onBack, onStart }) {
+  const [registration, setRegistration] = useState({});
   const [name, setName] = useState('');
   const [ref, setRef] = useState('');
   const [code, setCode] = useState('');
@@ -214,7 +215,7 @@ function StartExam({ exam, onBack, onStart }) {
     setBusy(true);
     setError('');
     try {
-      await onStart(exam.id, name, ref, code);
+      await onStart(exam.id, name, ref, code, registration);
     } catch (err) {
       setError(err.message);
       setBusy(false);
@@ -265,6 +266,10 @@ function StartExam({ exam, onBack, onStart }) {
           <label htmlFor="ref">Roll number or ID (optional)</label>
           <input id="ref" className="input" value={ref} maxLength={40} onChange={(e) => setRef(e.target.value)} />
         </div>
+        {(exam.registration_fields || []).map(f => {
+          const props = {id:f.id,className:'input',required:f.required,value:registration[f.id]||'',onChange:e=>setRegistration(prev=>({...prev,[f.id]:e.target.value}))};
+          return <div className="field" key={f.id}><label htmlFor={f.id}>{f.label}{f.required?' (required)':' (optional)'}</label>{f.type==='select'?<select {...props}><option value="">Choose…</option>{f.options.map((o,i)=><option key={i}>{o}</option>)}</select>:f.type==='textarea'?<textarea {...props} maxLength={500}/>:<input {...props} type={f.type} maxLength={500}/>}</div>;
+        })}
         {exam.needs_code && (
           <div className="field">
             <label htmlFor="code">Access code</label>
