@@ -14,6 +14,7 @@ export default function ExamEditor({ id, onBack, onAuthLost }) {
   const [tab, setTab] = useState('settings');
   const [error, setError] = useState('');
   const [publishing, setPublishing] = useState(false);
+  const [shareMessage, setShareMessage] = useState('');
 
   const load = useCallback(async () => {
     try {
@@ -52,6 +53,13 @@ export default function ExamEditor({ id, onBack, onAuthLost }) {
   }
 
   const { exam, questions, attemptCount } = data;
+  const shareUrl = `${window.location.origin}/?exam=EX-${exam.id}`;
+  async function shareExam(native = false) {
+    try {
+      if (native && navigator.share) await navigator.share({ title: exam.title, url: shareUrl });
+      else { await navigator.clipboard.writeText(shareUrl); setShareMessage('Exam link copied.'); }
+    } catch (e) { if (e.name !== 'AbortError') setShareMessage('Select and copy the link manually.'); }
+  }
 
   return (
     <>
@@ -75,6 +83,17 @@ export default function ExamEditor({ id, onBack, onAuthLost }) {
         <p className="help">{!questions.length ? 'Add at least one question before publishing.' : 'Publishing uses saved settings. Save any settings changes first. Scheduled opening and closing times still apply.'}</p>
         {error && <p className="notice" role="alert">{error}</p>}
       </div>
+      <section className="card" style={{ marginBottom: 16 }}>
+        <h2>Share examination</h2>
+        <p className="help">Students can use this link when the exam is published and open. Access codes still apply.</p>
+        <input className="input" aria-label="Direct exam link" readOnly value={shareUrl} onFocus={e => e.target.select()} />
+        <div className="form-actions">
+          <button className="btn primary" onClick={() => shareExam()}>Copy exam link</button>
+          <button className="btn ghost" onClick={() => shareExam(true)}>Share exam</button>
+          <a className="btn ghost" href={`https://wa.me/?text=${encodeURIComponent(exam.title + '\n' + shareUrl)}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>
+        </div>
+        {shareMessage && <p className="help" role="status">{shareMessage}</p>}
+      </section>
       <div className="tabs" role="tablist">
         {[
           ['settings', 'Settings'],
