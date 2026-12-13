@@ -2,12 +2,13 @@
 
 import { useState } from 'react';
 import MathText from './MathText';
+import { useNumbering } from './NumberingProvider';
 
-const LETTERS = 'ABCDEFGH';
 
 // Shows every question with the chosen answer and the correct answer.
 // Green = correct, red = wrong or not answered.
 export default function ReviewList({ review }) {
+  const { num, letter } = useNumbering();
   const [onlyWrong, setOnlyWrong] = useState(false);
 
   return (
@@ -24,7 +25,7 @@ export default function ReviewList({ review }) {
           return (
             <li key={r.id ?? i} className={'review ' + (ok ? 'ok' : 'bad')}>
               <p className="review-q">
-                {i + 1}. <MathText text={r.q} />
+                {num(i + 1, r.q)}. <MathText text={r.q} />
               </p>
               <ul className="review-opts">
                 {r.options.map((option, j) => {
@@ -35,7 +36,7 @@ export default function ReviewList({ review }) {
                   if (j === r.chosen && j === r.correct) note = 'Chosen answer, correct';
                   return (
                     <li key={j} className={cls}>
-                      <span className="letter">{LETTERS[j]}</span>
+                      <span className="letter">{letter(j, r.q)}</span>
                       <span><MathText text={option} /></span>
                       {note && <span className="note">{note}</span>}
                     </li>
