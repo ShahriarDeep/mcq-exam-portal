@@ -10,10 +10,12 @@
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.0.0",
+    "fontkit": "^3.0.0",
     "katex": "^0.16.11",
+    "mathjax-full": "^3.2.1",
     "next": "^15.0.0",
-    "qrcode": "^1.5.4",
     "pdf-lib": "^1.17.1",
+    "qrcode": "^1.5.4",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   }
