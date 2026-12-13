@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { RULES } from '@/lib/rules';
 import { fmtNum } from '@/lib/client';
 
 const toLocalInput = (iso) => {
@@ -35,6 +36,8 @@ export default function SettingsTab({ exam, questionCount, call, reload, onDelet
     shuffle_options: exam.shuffle_options,
     show_answers: exam.show_answers,
     allow_retake: exam.allow_retake,
+    hidden_rules: exam.hidden_rules || [],
+    custom_instructions: exam.custom_instructions || '',
   }));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -76,6 +79,8 @@ export default function SettingsTab({ exam, questionCount, call, reload, onDelet
           shuffle_options: f.shuffle_options,
           show_answers: f.show_answers,
           allow_retake: f.allow_retake,
+          hidden_rules: f.hidden_rules,
+          custom_instructions: f.custom_instructions,
         },
       });
       setSaved(true);
@@ -209,6 +214,23 @@ export default function SettingsTab({ exam, questionCount, call, reload, onDelet
             </label>
           </>
         )}
+        <fieldset className="group">
+          <legend>Instructions students see before starting</legend>
+          <p className="help">Untick a line to hide it. Your own instructions appear after these.</p>
+          {RULES.map((r) => (
+            <label className="check" key={r.key}>
+              <input
+                type="checkbox" checked={!f.hidden_rules.includes(r.key)}
+                onChange={(e) => set('hidden_rules', e.target.checked ? f.hidden_rules.filter((k) => k !== r.key) : [...f.hidden_rules, r.key])}
+              />
+              <span>{r.label}</span>
+            </label>
+          ))}
+          <div className="field">
+            <label htmlFor="s-ci">Your own instructions (optional)</label>
+            <textarea id="s-ci" className="input" maxLength={1500} value={f.custom_instructions} onChange={(e) => set('custom_instructions', e.target.value)} placeholder="One instruction per line" />
+          </div>
+        </fieldset>
         <label className="check">
           <input type="checkbox" checked={f.shuffle_questions} onChange={(e) => set('shuffle_questions', e.target.checked)} />
           <span>Shuffle the question order for each student</span>
