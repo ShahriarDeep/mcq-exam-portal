@@ -1,6 +1,7 @@
 'use client';
 
 import { Fragment, useEffect, useState } from 'react';
+import MathText from '@/components/MathText';
 
 const LETTERS = 'ABCDEF';
 
@@ -52,7 +53,7 @@ export default function AnalysisTab({ exam, call }) {
                   <td>{it.number}</td>
                   <td>
                     <button className="link-btn" style={{ textAlign: 'left' }} onClick={() => setOpen(open === it.id ? null : it.id)}>
-                      {it.text.length > 90 ? it.text.slice(0, 90) + '…' : it.text}
+                      <MathText text={it.text.length > 90 ? it.text.slice(0, 90) + '…' : it.text} />
                     </button>
                   </td>
                   <td>
@@ -70,7 +71,7 @@ export default function AnalysisTab({ exam, call }) {
                         {it.options.map((o, j) => (
                           <li key={j} className={j === it.answer ? 'right' : ''}>
                             <b>{LETTERS[j]}</b>
-                            <span>{o} ({it.counts[j]} chose this{j === it.answer ? ', correct' : ''})</span>
+                            <span><MathText text={o} /> ({it.counts[j]} chose this{j === it.answer ? ', correct' : ''})</span>
                           </li>
                         ))}
                       </ul>
