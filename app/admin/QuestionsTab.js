@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import MathText from '@/components/MathText';
+import { useNumbering } from '@/components/NumberingProvider';
 
 const LETTERS = 'ABCDEF';
 const CSV_TEMPLATE = 'question,A,B,C,D,answer\nShe ___ to school every day.,go,goes,going,gone,B';
@@ -71,6 +72,7 @@ function QuestionForm({ initial, busy, onSave, onCancel }) {
 }
 
 export default function QuestionsTab({ examId, questions, attemptCount, call, reload }) {
+  const { num, letter } = useNumbering();
   const [editing, setEditing] = useState(null); // null | 'new' | question id
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -237,7 +239,7 @@ export default function QuestionsTab({ examId, questions, attemptCount, call, re
             ) : (
               <li key={q.id} className="q-item">
                 <div className="q-head">
-                  <p className="q-text">{i + 1}. <MathText text={q.text} /></p>
+                  <p className="q-text">{num(i + 1, q.text)}. <MathText text={q.text} /></p>
                   <div className="q-actions">
                     <button className="btn ghost small" onClick={() => { setEditing(q.id); setError(''); }}>Edit</button>
                     <button className="btn danger small" onClick={() => remove(q.id)}>Delete</button>
@@ -246,7 +248,7 @@ export default function QuestionsTab({ examId, questions, attemptCount, call, re
                 <ul className="q-opts">
                   {q.options.map((o, j) => (
                     <li key={j} className={j === q.answer ? 'right' : ''}>
-                      <b>{LETTERS[j]}</b>
+                      <b>{letter(j, q.text)}</b>
                       <span><MathText text={o} />{j === q.answer ? ' (correct)' : ''}</span>
                     </li>
                   ))}
