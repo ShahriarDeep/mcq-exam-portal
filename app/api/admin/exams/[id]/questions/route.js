@@ -29,3 +29,14 @@ export const POST = route(async (request, { params }) => {
     RETURNING *`;
   return json({ question: rows[0] }, 201);
 });
+
+export const DELETE = route(async (request, { params }) => {
+  const denied = await guard();
+  if (denied) return denied;
+  const id = toId((await params).id);
+  if (!id) return fail('Exam not found.', 404);
+  const sql = await db();
+  if (!(await getExam(sql, id))) return fail('Exam not found.', 404);
+  await sql`DELETE FROM questions WHERE exam_id = ${id}`;
+  return json({ ok: true });
+});
