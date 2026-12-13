@@ -63,6 +63,8 @@ export const PATCH = route(async (request, { params }) => {
       max_violations = COALESCE(${v.max_violations ?? null}::int, max_violations),
       require_fullscreen = COALESCE(${v.require_fullscreen ?? null}::boolean, require_fullscreen),
       access_code = COALESCE(${v.access_code ?? null}::text, access_code),
+      hidden_rules = COALESCE(${v.hidden_rules === undefined ? null : JSON.stringify(v.hidden_rules)}::jsonb, hidden_rules),
+      custom_instructions = COALESCE(${v.custom_instructions ?? null}::text, custom_instructions),
       opens_at = CASE WHEN ${has('opens_at')}::boolean THEN ${v.opens_at ?? null}::timestamptz ELSE opens_at END,
       closes_at = CASE WHEN ${has('closes_at')}::boolean THEN ${v.closes_at ?? null}::timestamptz ELSE closes_at END
     WHERE id = ${id}
