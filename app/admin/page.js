@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import Dock from '@/components/Dock';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { adminApi, api, fmtNum } from '@/lib/client';
 import StatusBadge from '@/components/StatusBadge';
@@ -44,6 +45,7 @@ export default function AdminPage() {
             MCQ Exam Portal <span className="brand-tag">Admin</span>
           </div>
           <div className="header-actions">
+            <Dock />
             <Link href="/" className="header-link">Student view</Link>
             <button className="btn ghost small" onClick={logout}>Log out</button>
           </div>
@@ -86,7 +88,7 @@ function Login({ onDone }) {
       <header className="site-header">
         <div className="site-header-inner">
           <div className="brand">MCQ Exam Portal</div>
-          <Link href="/" className="header-link">Student view</Link>
+          <div className="header-actions"><Dock /><Link href="/" className="header-link">Student view</Link></div>
         </div>
       </header>
       <main className="page narrow">
@@ -147,6 +149,15 @@ function Dashboard({ onOpen, onAuthLost }) {
     if (!window.confirm(`Delete "${x.title}", all its questions and all student results? This cannot be undone.`)) return;
     try {
       await call(`/api/admin/exams/${x.id}`, { method: 'DELETE' });
+      await load();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  async function duplicateExam(x) {
+    try {
+      await call(`/api/admin/exams/${x.id}/duplicate`, { method: 'POST' });
       await load();
     } catch (err) {
       setError(err.message);
@@ -225,6 +236,7 @@ function Dashboard({ onOpen, onAuthLost }) {
                   <td className="num">{x.attempt_count}</td>
                   <td className="num">
                     <button className="btn ghost small" onClick={() => onOpen(x.id)}>Manage</button>{' '}
+                    <button className="btn ghost small" onClick={() => duplicateExam(x)}>Duplicate</button>{' '}
                     <button className="btn danger small" onClick={() => removeExam(x)}>Delete</button>
                   </td>
                 </tr>
