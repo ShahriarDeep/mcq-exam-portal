@@ -143,6 +143,16 @@ function Dashboard({ onOpen, onAuthLost }) {
     load();
   }, [load]);
 
+  async function removeExam(x) {
+    if (!window.confirm(`Delete "${x.title}", all its questions and all student results? This cannot be undone.`)) return;
+    try {
+      await call(`/api/admin/exams/${x.id}`, { method: 'DELETE' });
+      await load();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
   async function create(e) {
     e.preventDefault();
     setBusy(true);
@@ -214,7 +224,8 @@ function Dashboard({ onOpen, onAuthLost }) {
                   </td>
                   <td className="num">{x.attempt_count}</td>
                   <td className="num">
-                    <button className="btn ghost small" onClick={() => onOpen(x.id)}>Manage</button>
+                    <button className="btn ghost small" onClick={() => onOpen(x.id)}>Manage</button>{' '}
+                    <button className="btn danger small" onClick={() => removeExam(x)}>Delete</button>
                   </td>
                 </tr>
               ))}
