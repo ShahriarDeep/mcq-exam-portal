@@ -5,9 +5,17 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, fmtNum } from '@/lib/client';
 import ReviewList from '@/components/ReviewList';
 import MathText from '@/components/MathText';
+import Dock from '@/components/Dock';
+import { useNumbering } from '@/components/NumberingProvider';
 
-const LETTERS = 'ABCDEFGH';
 const when = (d) => new Date(d).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+
+function readShowTimer() {
+  try { return localStorage.getItem('showTimer') !== '0'; } catch { return true; }
+}
+function saveShowTimer(on) {
+  try { localStorage.setItem('showTimer', on ? '1' : '0'); } catch { /* ignore */ }
+}
 
 function formatTime(ms) {
   const total = Math.max(0, Math.ceil(ms / 1000));
@@ -51,7 +59,10 @@ function SiteHeader() {
     <header className="site-header">
       <div className="site-header-inner">
         <Link href="/" className="brand">MCQ Exam Portal</Link>
-        <Link href="/admin" className="header-link">Admin login</Link>
+        <div className="header-actions">
+          <Dock />
+          <Link href="/admin" className="header-link">Admin</Link>
+        </div>
       </div>
     </header>
   );
@@ -153,40 +164,52 @@ export default function Portal() {
 function Home({ exams, onPick, error }) {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
-  const visible = exams.filter(e => (filter === 'all' || windowState(e) === filter) && (`${e.title} ${e.description || ''}`.toLowerCase().includes(query.toLowerCase().trim()) || (`EX-${e.id}`.toLowerCase() === query.toLowerCase().trim() || e.exam_code?.toLowerCase() === query.toLowerCase().trim())));
+  const q = query.toLowerCase().trim();
+  const visible = exams.filter((e) =>
+    (filter === 'all' || windowState(e) === filter) &&
+    (!q || `${e.title} ${e.description || ''}`.toLowerCase().includes(q) || `EX-${e.id}`.toLowerCase() === q || e.exam_code?.toLowerCase() === q));
+  const FILTERS = [['all', 'All'], ['open', 'Open now'], ['soon', 'Upcoming'], ['closed', 'Closed']];
   return (
     <main className="page wide">
-      <section className="hero"><div className="eyebrow">ASSESSMENT WORKSPACE</div><h1>Make every answer count.</h1><p>Find your assessment, prepare with confidence, and track your performance.</p><div className="hero-metrics"><span><b>{exams.filter(e => windowState(e) === 'open').length}</b> Open exams</span><span><b>{exams.length}</b> Published assessments</span></div></section>
-      <div className="section-head"><h2>Available exams</h2></div>
+      <div className="home-head">
+        <h1>Exams</h1>
+        <p>Pick an exam to get started.</p>
+      </div>
       {error && <p className="notice" role="alert">{error}</p>}
       {exams.length === 0 ? (
         <p className="lead">No exams are open right now. Please check back later.</p>
       ) : (
         <>
-          <div className="toolbar"><input className="input" type="search" aria-label="Search exams" placeholder="Search title or exam code (EX-123)…" value={query} onChange={e => setQuery(e.target.value)} /><select className="input" aria-label="Filter exam availability" value={filter} onChange={e => setFilter(e.target.value)}><option value="all">All assessments</option><option value="open">Open now</option><option value="soon">Upcoming</option><option value="closed">Closed</option></select></div>
-          {!visible.length && <p className="card muted">No matching assessments.</p>}
+          <div className="toolbar">
+            <input className="input" type="search" aria-label="Search exams" placeholder="Search by title or exam code" value={query} onChange={(e) => setQuery(e.target.value)} />
+            <div className="chips" role="group" aria-label="Filter exams">
+              {FILTERS.map(([key, label]) => (
+                <button key={key} type="button" className="chip" aria-pressed={filter === key} onClick={() => setFilter(key)}>{label}</button>
+              ))}
+            </div>
+          </div>
+          {!visible.length && <p className="card muted" style={{ marginTop: 16 }}>No matching exams.</p>}
           <ul className="exam-cards">
             {visible.map((e) => {
               const w = windowState(e);
               return (
                 <li key={e.id} className="exam-card">
                   <div>
-                    <span className={"availability " + w}>{w === "open" ? "Open now" : w === "soon" ? "Upcoming" : "Closed"}</span><h2>{e.title}</h2><p className="exam-meta">Exam code: {e.exam_code || `EX-${e.id}`}</p>
-                    {e.description && <p className="muted">{e.description}</p>}
-                    <p className="exam-meta">
-                      {e.question_count} questions, {e.total_timer ? `${e.duration_min} minutes` : 'No total time limit'},{' '}
-                      {fmtNum(e.question_count * e.marks_correct)} marks
-                      {e.marks_negative > 0
-                        ? `, minus ${fmtNum(e.marks_negative)} for each wrong answer`
-                        : ''}
-                      {e.pass_percent > 0 ? `, pass mark ${fmtNum(e.pass_percent)}%` : ''}
-                    </p>
+                    <span className={'availability ' + w}>{w === 'open' ? 'Open now' : w === 'soon' ? 'Upcoming' : 'Closed'}</span>
+                    <h2>{e.title}</h2>
+                    {e.description && <p className="muted" style={{ fontSize: '.92rem' }}>{e.description}</p>}
+                    <div className="facts">
+                      <span className="fact">{e.question_count} questions</span>
+                      <span className="fact">{e.total_timer ? `${e.duration_min} min` : 'No time limit'}</span>
+                      <span className="fact">{fmtNum(e.question_count * e.marks_correct)} marks</span>
+                      {e.marks_negative > 0 && <span className="fact">−{fmtNum(e.marks_negative)} per wrong</span>}
+                    </div>
                     {w === 'soon' && <p className="exam-meta">Opens {when(e.opens_at)}</p>}
-                    {w === 'closed' && <p className="exam-meta">This exam has closed.</p>}
                     {w === 'open' && e.closes_at && <p className="exam-meta">Open until {when(e.closes_at)}</p>}
+                    <p className="exam-meta">Code: {e.exam_code || `EX-${e.id}`}</p>
                   </div>
                   <button className="btn primary" disabled={w !== 'open'} onClick={() => onPick(e)}>
-                    View assessment →
+                    {w === 'open' ? 'Start →' : w === 'soon' ? 'Not open yet' : 'Closed'}
                   </button>
                 </li>
               );
@@ -207,9 +230,12 @@ function StartExam({ exam, onBack, onStart }) {
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [showTimer, setShowTimer] = useState(true);
+  useEffect(() => { setShowTimer(readShowTimer()); }, []);
 
   async function submit(e) {
     e.preventDefault();
+    saveShowTimer(showTimer);
     setBusy(true);
     setError('');
     try {
@@ -225,32 +251,31 @@ function StartExam({ exam, onBack, onStart }) {
       <button className="link-btn" onClick={onBack}>Back to exams</button>
       <h1 className="page-title" style={{ marginTop: 12 }}>{exam.title}</h1>
       {exam.description && <p className="lead" style={{ marginBottom: 8 }}>{exam.description}</p>}
-      <p className="lead">
-        {exam.question_count} questions {exam.total_timer ? `in ${exam.duration_min} minutes` : 'without a total time limit'},{' '}
-        {fmtNum(exam.question_count * exam.marks_correct)} marks in total.
-        {exam.pass_percent > 0 ? ` Pass mark: ${fmtNum(exam.pass_percent)}%.` : ''}
-      </p>
+      <div className="facts" style={{ margin: '4px 0 6px' }}>
+        <span className="fact">{exam.question_count} questions</span>
+        <span className="fact">{exam.total_timer ? `${exam.duration_min} minutes` : 'No time limit'}</span>
+        <span className="fact">{fmtNum(exam.question_count * exam.marks_correct)} marks</span>
+        {exam.pass_percent > 0 && <span className="fact">Pass {fmtNum(exam.pass_percent)}%</span>}
+      </div>
 
-      <ul className="rules">
-        {markingText(exam.marks_correct, exam.marks_negative).map((line) => (
-          <li key={line}>{line}</li>
-        ))}
-        {exam.total_timer && <li>The timer starts when you press Start exam. It cannot be paused.</li>}
-        <li>Pick an option and press Next to save it. A saved answer is locked.</li>
-        <li>{exam.question_seconds > 0 ? `Each question has ${exam.question_seconds} seconds. Skipped and expired questions cannot be revisited.` : 'Press Next without picking to skip. You can return to skipped questions before time runs out.'}</li>
-        {(exam.total_timer || exam.closes_at) && <li>The exam submits itself when the deadline is reached.</li>}
-        {exam.closes_at && <li>This exam closes at {when(exam.closes_at)}. Your time ends then at the latest.</li>}
-        {exam.detect_cheating && (
-          <>
-            <li>Stay on the exam screen. Switching tabs or windows is recorded and reported.</li>
-            {exam.max_violations > 0 && (
-              <li>After {exam.max_violations} warnings your exam is submitted automatically.</li>
-            )}
-            {exam.require_fullscreen && <li>The exam must be taken in full screen.</li>}
-            <li>Copy, paste, right-click and developer shortcuts are disabled.</li>
-          </>
-        )}
-      </ul>
+      {(() => {
+        const hide = new Set(exam.hidden_rules || []);
+        const lines = [];
+        if (!hide.has('marking')) lines.push(...markingText(exam.marks_correct, exam.marks_negative));
+        if (!hide.has('timer') && exam.total_timer) lines.push('The timer starts when you press Start exam. It cannot be paused.');
+        if (!hide.has('locking')) lines.push('Pick an option and press Next to save it. A saved answer is locked.');
+        if (!hide.has('skipping')) lines.push(exam.question_seconds > 0 ? `Each question has ${exam.question_seconds} seconds. Skipped and expired questions cannot be revisited.` : 'Press Next without picking to skip. You can return to skipped questions before time runs out.');
+        if (!hide.has('deadline') && (exam.total_timer || exam.closes_at)) lines.push('The exam submits itself when the deadline is reached.');
+        if (!hide.has('closing') && exam.closes_at) lines.push(`This exam closes at ${when(exam.closes_at)}. Your time ends then at the latest.`);
+        if (!hide.has('proctoring') && exam.detect_cheating) {
+          lines.push('Stay on the exam screen. Switching tabs or windows is recorded and reported.');
+          if (exam.max_violations > 0) lines.push(`After ${exam.max_violations} warnings your exam is submitted automatically.`);
+          if (exam.require_fullscreen) lines.push('The exam must be taken in full screen.');
+          lines.push('Copy, paste, right-click and developer shortcuts are disabled.');
+        }
+        for (const t of String(exam.custom_instructions || '').split('\n')) if (t.trim()) lines.push(t.trim());
+        return lines.length ? <ul className="rules">{lines.map((line, k) => <li key={k}>{line}</li>)}</ul> : null;
+      })()}
 
       <form className="card" onSubmit={submit}>
         <div className="field">
@@ -277,6 +302,12 @@ function StartExam({ exam, onBack, onStart }) {
             />
             <span className="help">Your examiner will give you this code.</span>
           </div>
+        )}
+        {exam.total_timer && (
+          <label className="switch">
+            <span><b>Show the countdown timer</b><small>Turn it off if you prefer not to watch the clock. The exam still ends on time, and you can change this during the exam.</small></span>
+            <input type="checkbox" checked={showTimer} onChange={(e) => setShowTimer(e.target.checked)} />
+          </label>
         )}
         <button
           className="btn primary" type="submit"
@@ -498,39 +529,69 @@ function Exam({ initial, onFinished }) {
 
   const blockedByOverlay = needFs;
 
+  const { num, letter } = useNumbering();
+  const [showSheet, setShowSheet] = useState(false);
+  const [showTimer, setShowTimer] = useState(true);
+  const [online, setOnline] = useState(true);
+
+  useEffect(() => { setShowTimer(readShowTimer()); }, []);
+  useEffect(() => {
+    const up = () => setOnline(true);
+    const down = () => setOnline(false);
+    setOnline(navigator.onLine);
+    window.addEventListener('online', up);
+    window.addEventListener('offline', down);
+    return () => { window.removeEventListener('online', up); window.removeEventListener('offline', down); };
+  }, []);
+  function toggleTimer() {
+    setShowTimer((v) => { saveShowTimer(!v); return !v; });
+  }
+
   return (
     <div className={'exam-root' + (proctor.detect ? ' no-select' : '')}>
       {watermark && <div className="watermark" style={{ backgroundImage: watermark }} aria-hidden="true" />}
 
+      {!online && <div className="offline-bar" role="alert">You are offline. Reconnect before pressing Next, or your answer will not be saved.</div>}
+
       <header className="exam-top">
         <div className="exam-top-inner">
-          <div>
+          <div className="exam-title">
             <div className="exam-name">{initial.examTitle}</div>
-            <div className="exam-progress">
+            <div className="exam-sub">
               {q ? `Question ${timed ? initial.questionCursor + 1 : current + 1} of ${total}` : 'All questions answered'}
               {proctor.detect && violations > 0 && (
-                <span className="warn-chip">
-                  Warnings: {violations}{proctor.max > 0 ? ` of ${proctor.max}` : ''}
-                </span>
+                <span className="warn-chip">Warnings: {violations}{proctor.max > 0 ? ` of ${proctor.max}` : ''}</span>
               )}
             </div>
           </div>
-          {timed && <div className="timer" role="timer">Question: {Number.isFinite(questionLeft) ? formatTime(questionLeft) : '…'}</div>}
-          <div
-            className={'timer' + (remaining < 5 * 60 * 1000 ? ' low' : '')}
-            role="timer"
-            aria-label="Time left"
-          >
-            {Number.isFinite(remaining) ? formatTime(remaining) : 'Untimed'}
+          <div className="exam-top-right">
+            {timed && showTimer && <div className="timer sm" role="timer">Q {Number.isFinite(questionLeft) ? formatTime(questionLeft) : '…'}</div>}
+            <button
+              type="button"
+              className={'timer' + (Number.isFinite(remaining) && remaining < 5 * 60 * 1000 ? ' low' : '') + (!showTimer ? ' hidden' : '')}
+              onClick={toggleTimer}
+              aria-label={showTimer ? 'Hide the timer' : 'Show the timer'}
+              title={showTimer ? 'Tap to hide the timer' : 'Tap to show the timer'}
+            >
+              {showTimer ? (Number.isFinite(remaining) ? formatTime(remaining) : 'Untimed') : Number.isFinite(remaining) && remaining < 5 * 60 * 1000 ? 'Last 5 min' : 'Timer hidden'}
+            </button>
+            <Dock />
           </div>
+        </div>
+        <div className="exam-progress-row">
+          <progress className="exam-meter" value={answeredCount} max={total || 1} aria-label="Saved answers" />
+          <span>{answeredCount}/{total}</span>
         </div>
       </header>
 
       <main className="exam-col">
         <section className="paper">
-          <div className="progress-label"><span>Assessment progress</span><strong>{total ? Math.round(answeredCount / total * 100) : 0}%</strong></div><progress className="exam-meter" value={answeredCount} max={total || 1} aria-label="Saved answers" />
           {q ? (
             <>
+              <div className="q-meta">
+                <span className="q-no">{num(questions.findIndex((x) => x.id === q.id) + 1, q.q)}</span>
+                <span className="q-of">Choose one answer</span>
+              </div>
               <h2 className="question"><MathText text={q.q} /></h2>
               <fieldset className="options" disabled={over || saving}>
                 <legend className="sr-only">Answer options</legend>
@@ -542,17 +603,11 @@ function Exam({ initial, onFinished }) {
                       checked={selected === option.i}
                       onChange={() => setSelected(option.i)}
                     />
-                    <span className="letter">{LETTERS[pos]}</span>
-                    <span><MathText text={option.t} /></span>
+                    <span className="letter">{letter(pos, q.q)}</span>
+                    <span className="opt-text"><MathText text={option.t} /></span>
                   </label>
                 ))}
               </fieldset>
-              <button className="btn primary" onClick={onNext} disabled={saving || over}>
-                {saving ? 'Saving…' : selected === null ? 'Skip question →' : 'Save & continue →'}
-              </button>
-              <p className="hint">
-                Next saves your pick and locks it. Press Next without picking to skip this question.
-              </p>
             </>
           ) : (
             <div className="done">
@@ -566,14 +621,18 @@ function Exam({ initial, onFinished }) {
           {message && <p className="notice" role="alert">{message}</p>}
         </section>
 
-        <section className="sheet" aria-label="Answer sheet">
+        {showSheet && <div className="sheet-backdrop" onClick={() => setShowSheet(false)} />}
+        <section className={'sheet' + (showSheet ? ' open' : '')} aria-label="Question list">
           <div className="sheet-head">
-            <h2>Answer sheet</h2>
-            <p className="counts">{answeredCount} answered, {open} left</p>
+            <div>
+              <h2>Questions</h2>
+              <p className="counts">{answeredCount} answered · {open} left</p>
+            </div>
+            <button type="button" className="sheet-close" onClick={() => setShowSheet(false)} aria-label="Close">✕</button>
           </div>
           <ul className="legend">
-            <li><span className="dot done" /> Answered (locked)</li>
-            <li><span className="dot todo" /> Not answered (open)</li>
+            <li><span className="dot done" /> Answered</li>
+            <li><span className="dot todo" /> Not answered</li>
           </ul>
           <div className="bubbles">
             {questions.map((item, i) => {
@@ -584,23 +643,36 @@ function Exam({ initial, onFinished }) {
                   type="button"
                   className={'bubble ' + (isDone ? 'done' : 'todo') + (i === current ? ' current' : '')}
                   disabled={timed || isDone || over}
-                  onClick={() => goTo(i)}
+                  onClick={() => { goTo(i); setShowSheet(false); }}
                   aria-label={`Question ${i + 1}, ${isDone ? 'answered' : 'not answered'}`}
                   aria-current={i === current ? 'step' : undefined}
                 >
-                  {i + 1}
+                  {num(i + 1, item.q)}
                 </button>
               );
             })}
           </div>
           <div className="sheet-foot">
             <p className="marking">{markingText(initial.markCorrect, initial.markNegative).join(' ')}</p>
-            <button className="btn solid" onClick={() => setConfirming(true)} disabled={over}>
+            <button className="btn solid" onClick={() => { setShowSheet(false); setConfirming(true); }} disabled={over}>
               Submit exam
             </button>
           </div>
         </section>
       </main>
+
+      {q && (
+        <div className="action-bar">
+          <div className="action-bar-inner">
+            <button type="button" className="btn ghost palette-btn" onClick={() => setShowSheet(true)}>
+              ☰ {answeredCount}/{total}
+            </button>
+            <button className="btn primary grow" onClick={onNext} disabled={saving || over}>
+              {saving ? 'Saving…' : selected === null ? 'Skip →' : 'Save & next →'}
+            </button>
+          </div>
+        </div>
+      )}
 
       {confirming && !blockedByOverlay && (
         <Modal>
@@ -675,15 +747,16 @@ function Result({ state, onLeave, error }) {
         <h1 className="page-title">{state.examTitle}</h1>
         <p className="muted">Result for {state.studentName}</p>
         {state.submissionId && <div className="card"><label htmlFor="submission-id">Unique submission ID</label><input id="submission-id" className="input" readOnly value={state.submissionId} onFocus={e => e.target.select()} /><p className="help">Keep this reference for your instructor.</p></div>}
-        <div className="result-summary"><div className="eyebrow">ASSESSMENT COMPLETE</div><p className="score">
-          {fmtNum(state.score)} out of {fmtNum(state.totalMarks)}
-        </p>
-        <p className="score-sub">
-          {fmtNum(state.percent)}%. {state.correct} correct, {state.wrong} wrong, {state.unanswered} not answered.{' '}
-          {markingText(state.markCorrect, state.markNegative).slice(0, 2).join(' ')}
-        </p>
-
-        <div className="metric-grid">{[['Correct',state.correct],['Incorrect',state.wrong],['Unanswered',state.unanswered]].map(([label,value]) => <div className="metric" key={label}><span>{label}</span><strong>{value}</strong></div>)}</div></div>
+        <div className="result-summary">
+          <div className={'ring ' + (state.passed === true ? 'pass' : state.passed === false ? 'fail' : '')} style={{ '--p': Math.max(0, Math.min(100, state.percent)) }}>
+            <b>{fmtNum(state.percent)}%</b>
+          </div>
+          <div>
+            <p className="score">{fmtNum(state.score)} / {fmtNum(state.totalMarks)} marks</p>
+            <p className="score-sub">{markingText(state.markCorrect, state.markNegative).slice(0, 2).join(' ')}</p>
+          </div>
+          <div className="metric-grid">{[['Correct', state.correct], ['Wrong', state.wrong], ['Skipped', state.unanswered]].map(([label, value]) => <div className="metric" key={label}><span>{label}</span><strong>{value}</strong></div>)}</div>
+        </div>
         {state.passed !== null && (
           <p className={'verdict ' + (state.passed ? 'pass' : 'fail')}>
             {state.passed ? 'Passed' : 'Not passed'}
