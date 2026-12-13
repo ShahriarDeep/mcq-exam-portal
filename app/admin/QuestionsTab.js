@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import MathText from '@/components/MathText';
 
 const LETTERS = 'ABCDEF';
 const CSV_TEMPLATE = 'question,A,B,C,D,answer\nShe ___ to school every day.,go,goes,going,gone,B';
@@ -34,6 +35,10 @@ function QuestionForm({ initial, busy, onSave, onCancel }) {
         <label>Question</label>
         <textarea className="input" value={text} maxLength={1500} onChange={(e) => setText(e.target.value)} />
       </div>
+      {text.includes('$') && (
+        <p className="help" style={{ marginTop: -4 }}>Preview: <MathText text={text} /></p>
+      )}
+      <p className="help">Write math between dollar signs, for example $\sqrt[3]{5}$ or $x^{2}+1$.</p>
       <div className="field" style={{ marginBottom: 8 }}>
         <span className="label">Options (tick the correct one)</span>
       </div>
@@ -103,6 +108,17 @@ export default function QuestionsTab({ examId, questions, attemptCount, call, re
     if (!window.confirm('Delete this question?')) return;
     try {
       await call(`/api/admin/questions/${qid}`, { method: 'DELETE' });
+      await reload();
+    } catch (e) {
+      setError(e.message);
+    }
+  }
+
+  async function removeAll() {
+    if (!questions.length) return;
+    if (!window.confirm(`Delete all ${questions.length} questions in this exam? This cannot be undone.`)) return;
+    try {
+      await call(`/api/admin/exams/${examId}/questions`, { method: 'DELETE' });
       await reload();
     } catch (e) {
       setError(e.message);
@@ -194,9 +210,14 @@ export default function QuestionsTab({ examId, questions, attemptCount, call, re
 
       <div className="section-head">
         <h2>Questions ({questions.length})</h2>
-        {editing !== 'new' && (
-          <button className="btn primary small" onClick={() => { setEditing('new'); setError(''); }}>Add question</button>
-        )}
+        <div className="q-actions">
+          {questions.length > 0 && (
+            <button className="btn danger small" onClick={removeAll}>Delete all questions</button>
+          )}
+          {editing !== 'new' && (
+            <button className="btn primary small" onClick={() => { setEditing('new'); setError(''); }}>Add question</button>
+          )}
+        </div>
       </div>
       {error && <p className="notice" role="alert" style={{ marginTop: 0, marginBottom: 12 }}>{error}</p>}
 
@@ -216,7 +237,7 @@ export default function QuestionsTab({ examId, questions, attemptCount, call, re
             ) : (
               <li key={q.id} className="q-item">
                 <div className="q-head">
-                  <p className="q-text">{i + 1}. {q.text}</p>
+                  <p className="q-text">{i + 1}. <MathText text={q.text} /></p>
                   <div className="q-actions">
                     <button className="btn ghost small" onClick={() => { setEditing(q.id); setError(''); }}>Edit</button>
                     <button className="btn danger small" onClick={() => remove(q.id)}>Delete</button>
@@ -226,7 +247,7 @@ export default function QuestionsTab({ examId, questions, attemptCount, call, re
                   {q.options.map((o, j) => (
                     <li key={j} className={j === q.answer ? 'right' : ''}>
                       <b>{LETTERS[j]}</b>
-                      <span>{o}{j === q.answer ? ' (correct)' : ''}</span>
+                      <span><MathText text={o} />{j === q.answer ? ' (correct)' : ''}</span>
                     </li>
                   ))}
                 </ul>
