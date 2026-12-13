@@ -2,10 +2,12 @@
 
 import { Fragment, useEffect, useState } from 'react';
 import MathText from '@/components/MathText';
+import { useNumbering } from '@/components/NumberingProvider';
 
 const LETTERS = 'ABCDEF';
 
 export default function AnalysisTab({ exam, call }) {
+  const { num, letter } = useNumbering();
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [sort, setSort] = useState('order');
@@ -70,7 +72,7 @@ export default function AnalysisTab({ exam, call }) {
                       <ul className="q-opts">
                         {it.options.map((o, j) => (
                           <li key={j} className={j === it.answer ? 'right' : ''}>
-                            <b>{LETTERS[j]}</b>
+                            <b>{letter(j, it.text)}</b>
                             <span><MathText text={o} /> ({it.counts[j]} chose this{j === it.answer ? ', correct' : ''})</span>
                           </li>
                         ))}
