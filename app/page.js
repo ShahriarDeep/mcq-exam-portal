@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, fmtNum } from '@/lib/client';
 import ReviewList from '@/components/ReviewList';
+import MathText from '@/components/MathText';
 
 const LETTERS = 'ABCDEFGH';
 const when = (d) => new Date(d).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
@@ -530,7 +531,7 @@ function Exam({ initial, onFinished }) {
           <div className="progress-label"><span>Assessment progress</span><strong>{total ? Math.round(answeredCount / total * 100) : 0}%</strong></div><progress className="exam-meter" value={answeredCount} max={total || 1} aria-label="Saved answers" />
           {q ? (
             <>
-              <h2 className="question">{q.q}</h2>
+              <h2 className="question"><MathText text={q.q} /></h2>
               <fieldset className="options" disabled={over || saving}>
                 <legend className="sr-only">Answer options</legend>
                 {q.options.map((option, pos) => (
@@ -542,7 +543,7 @@ function Exam({ initial, onFinished }) {
                       onChange={() => setSelected(option.i)}
                     />
                     <span className="letter">{LETTERS[pos]}</span>
-                    <span>{option.t}</span>
+                    <span><MathText text={option.t} /></span>
                   </label>
                 ))}
               </fieldset>
