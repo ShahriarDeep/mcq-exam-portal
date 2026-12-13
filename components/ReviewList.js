@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import MathText from './MathText';
 
 const LETTERS = 'ABCDEFGH';
 
@@ -23,7 +24,7 @@ export default function ReviewList({ review }) {
           return (
             <li key={r.id ?? i} className={'review ' + (ok ? 'ok' : 'bad')}>
               <p className="review-q">
-                {i + 1}. {r.q}
+                {i + 1}. <MathText text={r.q} />
               </p>
               <ul className="review-opts">
                 {r.options.map((option, j) => {
@@ -35,7 +36,7 @@ export default function ReviewList({ review }) {
                   return (
                     <li key={j} className={cls}>
                       <span className="letter">{LETTERS[j]}</span>
-                      <span>{option}</span>
+                      <span><MathText text={option} /></span>
                       {note && <span className="note">{note}</span>}
                     </li>
                   );
