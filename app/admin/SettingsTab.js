@@ -12,12 +12,19 @@ const toLocalInput = (iso) => {
 };
 const fromLocalInput = (value) => (value ? new Date(value).toISOString() : null);
 
+const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+function makeCode() {
+  const bytes = crypto.getRandomValues(new Uint8Array(6));
+  return Array.from(bytes, (b) => CODE_CHARS[b % CODE_CHARS.length]).join('');
+}
+
 export default function SettingsTab({ exam, questionCount, call, reload, onDeleted }) {
   const [f, setF] = useState(() => ({
     ref_mode: exam.ref_mode || 'optional',
     registration_fields: exam.registration_fields || [],
     title: exam.title,
-    exam_code: exam.exam_code || `EX-${exam.id}`,
+    exam_code: exam.exam_code || '',
+    listed: !!exam.listed,
     description: exam.description,
     status: exam.status,
     total_timer: exam.total_timer !== false,
@@ -60,7 +67,8 @@ export default function SettingsTab({ exam, questionCount, call, reload, onDelet
           ref_mode: f.ref_mode,
           registration_fields: f.registration_fields,
           title: f.title,
-          ...(f.exam_code !== (exam.exam_code || `EX-${exam.id}`) ? { exam_code: f.exam_code } : {}),
+          ...(f.exam_code !== (exam.exam_code || '') ? { exam_code: f.exam_code } : {}),
+          listed: f.listed,
           description: f.description,
           status: f.status,
           total_timer: f.total_timer,
@@ -111,7 +119,18 @@ export default function SettingsTab({ exam, questionCount, call, reload, onDelet
         <label htmlFor="s-title">Exam title</label>
         <input id="s-title" className="input" value={f.title} maxLength={200} onChange={(e) => set('title', e.target.value)} />
       </div>
-      <div className="field"><label htmlFor="s-public-code">Public exam code</label><input id="s-public-code" className="input" maxLength={40} value={f.exam_code} onChange={e => set('exam_code', e.target.value.toUpperCase())} /><span className="help">Unique code for search. Original EX-number links remain valid.</span></div>
+      <div className="field">
+        <label htmlFor="s-public-code">Exam code (you create it)</label>
+        <div className="code-row">
+          <input id="s-public-code" className="input mono" maxLength={40} value={f.exam_code} autoCapitalize="characters" spellCheck={false} onChange={(e) => set('exam_code', e.target.value.toUpperCase().replace(/\s/g, ''))} />
+          <button type="button" className="btn ghost small" onClick={() => set('exam_code', makeCode())}>Generate</button>
+        </div>
+        <span className="help">Students type this code on the home page to find the exam. Use 3 to 40 letters, numbers or hyphens. Make it hard to guess; avoid 1, 2, 3 style codes.</span>
+      </div>
+      <label className="check">
+        <input type="checkbox" checked={f.listed} onChange={(e) => set('listed', e.target.checked)} />
+        <span><b>Show this exam on the public home page</b><br /><small className="muted">Off (recommended): only students who have the code can open it.</small></span>
+      </label>
       <div className="field">
         <label htmlFor="s-desc">Description (shown to students)</label>
         <textarea id="s-desc" className="input" value={f.description} maxLength={2000} onChange={(e) => set('description', e.target.value)} />

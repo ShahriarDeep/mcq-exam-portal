@@ -5,6 +5,55 @@ import MathText from '@/components/MathText';
 import { useNumbering } from '@/components/NumberingProvider';
 
 const LETTERS = 'ABCDEF';
+const MATH_TXT = `1. $\\sqrt[12]{2^8 \\sqrt{2^6 \\sqrt{2^4}}}$ এর সরল মান কত?
+A) 4
+B) 8
+C) 16
+D) 2
+Answer: D
+
+2. If $x^2 - 5x + 6 = 0$, what are the values of $x$?
+A) $2$ and $3$
+B) $-2$ and $-3$
+C) $1$ and $6$
+D) $0$ and $5$
+Answer: A
+
+3. $\\Pr\\left(\\frac{B}{A}\\right)$ কত?
+A) $\\frac{1}{2}$
+B) $\\frac{1}{3}$
+C) 0
+D) কোনটিই নয়
+Answer: C
+
+4. Autoclave: $121^\\circ\\text{C}$, $15$ psi, $15$ minutes. Free $T_4$ and $\\text{Na}^+$ gradient.
+A) True
+B) False
+C) Both
+D) None
+Answer: C`;
+const MATH_CSV = `question,A,B,C,D,answer
+"What is $\\sqrt{16}$?",2,4,8,16,B
+"If $x^2 = 9$, then $x$ is",3,6,9,12,A
+"$\\frac{1}{2} + \\frac{1}{3}$ =",$\\frac{2}{5}$,$\\frac{5}{6}$,$\\frac{1}{6}$,1,B`;
+const AI_PROMPT = `Convert the questions below into this exact plain-text format, nothing else:
+
+1. Question text
+A) option
+B) option
+C) option
+D) option
+Answer: B
+
+Rules:
+- Number the questions 1, 2, 3 ...
+- Put every mathematical expression between dollar signs using LaTeX, for example $\\sqrt{x}$, $x^{2}$, $\\frac{a}{b}$, $H_2O$, $121^\\circ\\text{C}$.
+- Inside math, write Bengali or English words with \\text{...}.
+- The Answer line has only the correct option letter.
+- Do not add explanations.
+
+Questions:
+(paste your questions here)`;
 const CSV_TEMPLATE = 'question,A,B,C,D,answer\nShe ___ to school every day.,go,goes,going,gone,B';
 const TXT_TEMPLATE = '1. She ___ to school every day.\nA) go\nB) goes\nC) going\nD) gone\nAnswer: B';
 
@@ -81,11 +130,12 @@ export default function QuestionsTab({ examId, questions, attemptCount, call, re
   const [replace, setReplace] = useState(false);
   const [importMsg, setImportMsg] = useState(null); // { ok, text, errors }
 
+  const [sampleKind, setSampleKind] = useState('txt');
   const [copyMessage, setCopyMessage] = useState('');
   async function copyTemplate(template, label) {
     try {
       await navigator.clipboard.writeText(template);
-      setCopyMessage(label + ' format copied.');
+      setCopyMessage(label + ' copied.');
     } catch {
       setCopyMessage('Clipboard unavailable. Select and copy the example below manually.');
     }
@@ -169,17 +219,28 @@ export default function QuestionsTab({ examId, questions, attemptCount, call, re
         <p className="help" style={{ marginBottom: 12 }}>
           Upload a .csv or .txt file, or paste the text below. Nothing is imported if any question has a problem.
         </p>
-        <div className="form-actions">
-          <button type="button" className="btn ghost" onClick={() => copyTemplate(TXT_TEMPLATE, 'TXT')}>Copy TXT question format</button>
-          <button type="button" className="btn ghost" onClick={() => copyTemplate(CSV_TEMPLATE, 'CSV')}>Copy CSV question format</button>
-        </div>
-        {copyMessage && <p className="help" role="status">{copyMessage}</p>}
-        <details className="formats" open>
-          <summary>File formats</summary>
-          <p>CSV: first row is the header. The last column is the answer letter.</p>
-          <pre>{CSV_TEMPLATE}</pre>
-          <p>TXT: question, options, then an Answer line. Numbering and blank lines are optional.</p>
-          <pre>{TXT_TEMPLATE}</pre>
+        <details className="formats sample-box" open>
+          <summary>Sample formats (tap to copy)</summary>
+          <div className="seg" role="tablist" aria-label="Sample type">
+            {[['txt', 'TXT'], ['csv', 'CSV'], ['mathtxt', 'Math TXT'], ['mathcsv', 'Math CSV'], ['ai', 'AI prompt']].map(([k, label]) => (
+              <button key={k} type="button" role="tab" className="seg-btn" aria-selected={sampleKind === k} onClick={() => setSampleKind(k)}>{label}</button>
+            ))}
+          </div>
+          <p className="help">
+            {sampleKind === 'txt' && 'TXT: question, options, then an Answer line. Numbering and blank lines are optional.'}
+            {sampleKind === 'csv' && 'CSV: the first row is the header. The last column is the answer letter.'}
+            {sampleKind === 'mathtxt' && 'Math: write LaTeX between dollar signs. Words inside math go in \\text{...}.'}
+            {sampleKind === 'mathcsv' && 'Math in CSV: put the question in double quotes when it contains commas.'}
+            {sampleKind === 'ai' && 'Paste this into any AI chat together with your questions. It returns text you can import here.'}
+          </p>
+          <pre className="sample-pre">{{ txt: TXT_TEMPLATE, csv: CSV_TEMPLATE, mathtxt: MATH_TXT, mathcsv: MATH_CSV, ai: AI_PROMPT }[sampleKind]}</pre>
+          <div className="form-actions">
+            <button type="button" className="btn primary small" onClick={() => copyTemplate({ txt: TXT_TEMPLATE, csv: CSV_TEMPLATE, mathtxt: MATH_TXT, mathcsv: MATH_CSV, ai: AI_PROMPT }[sampleKind], 'Sample')}>Copy sample</button>
+            {sampleKind !== 'ai' && (
+              <button type="button" className="btn ghost small" onClick={() => { setImportText({ txt: TXT_TEMPLATE, csv: CSV_TEMPLATE, mathtxt: MATH_TXT, mathcsv: MATH_CSV }[sampleKind]); setImportName(''); setImportMsg(null); }}>Use as my text</button>
+            )}
+          </div>
+          {copyMessage && <p className="help" role="status">{copyMessage}</p>}
         </details>
         <div className="field">
           <label htmlFor="file">Choose a file</label>

@@ -1,6 +1,8 @@
 import { guard } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { fail, json, readJson, route } from '@/lib/http';
+import { newExamCode } from '@/lib/code';
+import { cleanExamPatch } from '@/lib/portal';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,11 +22,24 @@ export const GET = route(async () => {
 export const POST = route(async (request) => {
   const denied = await guard();
   if (denied) return denied;
-  const { title } = await readJson(request);
+  const { title, code: wanted } = await readJson(request);
   const t = String(title ?? '').trim();
   if (!t) return fail('Give the exam a title.');
   if (t.length > 200) return fail('The title is too long.');
   const sql = await db();
-  const rows = await sql`INSERT INTO exams (title) VALUES (${t}) RETURNING *`;
+  let code = '';
+  if (String(wanted ?? '').trim()) {
+    const checked = cleanExamPatch({ exam_code: wanted });
+    if (checked.error) return fail(checked.error);
+    code = checked.value.exam_code;
+    const taken = await sql`SELECT id FROM exams WHERE exam_code = ${code}`;
+    if (taken.length) return fail('That exam code is already used by another exam.');
+  } else {
+    for (let i = 0; i < 6 && !code; i += 1) {
+      const c = newExamCode();
+      if (!(await sql`SELECT id FROM exams WHERE exam_code = ${c}`).length) code = c;
+    }
+  }
+  const rows = await sql`INSERT INTO exams (title, exam_code) VALUES (${t}, ${code}) RETURNING *`;
   return json({ exam: rows[0] }, 201);
 });

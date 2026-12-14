@@ -1,6 +1,7 @@
 import { guard } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { fail, json, route, toId } from '@/lib/http';
+import { newExamCode } from '@/lib/code';
 
 export const dynamic = 'force-dynamic';
 
@@ -11,18 +12,20 @@ export const POST = route(async (request, { params }) => {
   const id = toId((await params).id);
   if (!id) return fail('Exam not found.', 404);
   const sql = await db();
+  let code = newExamCode();
+  for (let i = 0; i < 5 && (await sql`SELECT id FROM exams WHERE exam_code = ${code}`).length; i += 1) code = newExamCode();
   const rows = await sql`
     WITH new_exam AS (
       INSERT INTO exams (
         title, description, duration_min, marks_correct, marks_negative, status, show_answers,
         allow_retake, pass_percent, shuffle_questions, shuffle_options, detect_cheating,
         max_violations, require_fullscreen, access_code, total_timer, question_seconds,
-        registration_fields, ref_mode, hidden_rules, custom_instructions
+        registration_fields, ref_mode, hidden_rules, custom_instructions, exam_code, listed
       )
       SELECT left(title, 190) || ' (copy)', description, duration_min, marks_correct, marks_negative,
         'draft', show_answers, allow_retake, pass_percent, shuffle_questions, shuffle_options,
         detect_cheating, max_violations, require_fullscreen, access_code, total_timer,
-        question_seconds, registration_fields, ref_mode, hidden_rules, custom_instructions
+        question_seconds, registration_fields, ref_mode, hidden_rules, custom_instructions, ${code}::text, FALSE
       FROM exams WHERE id = ${id}
       RETURNING id
     ), copied AS (

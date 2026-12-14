@@ -18,8 +18,9 @@ function render(tex, display) {
 
 export default function MathText({ text = '' }) {
   const parts = String(text ?? '').split(MATH);
+  const bn = /[\u0980-\u09FF]/.test(String(text ?? ''));
   return (
-    <>
+    <span className={bn ? 'bn-text' : undefined}>
       {parts.map((part, i) => {
         if (part.startsWith('$$') && part.endsWith('$$') && part.length > 4) {
           const html = render(part.slice(2, -2), true);
@@ -31,6 +32,6 @@ export default function MathText({ text = '' }) {
         }
         return <span key={i}>{part}</span>;
       })}
-    </>
+    </span>
   );
 }

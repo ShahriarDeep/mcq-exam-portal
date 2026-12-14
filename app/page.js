@@ -6,6 +6,8 @@ import { api, fmtNum } from '@/lib/client';
 import ReviewList from '@/components/ReviewList';
 import MathText from '@/components/MathText';
 import Dock from '@/components/Dock';
+import CountUp from '@/components/CountUp';
+import Confetti from '@/components/Confetti';
 import { useNumbering } from '@/components/NumberingProvider';
 
 const when = (d) => new Date(d).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
@@ -58,10 +60,10 @@ function SiteHeader() {
   return (
     <header className="site-header">
       <div className="site-header-inner">
-        <Link href="/" className="brand">MCQ Exam Portal</Link>
+        <Link href="/" className="brand">MCQ<span className="hide-sm">&nbsp;Exam</span>&nbsp;Portal</Link>
         <div className="header-actions">
           <Dock />
-          <Link href="/admin" className="header-link">Admin</Link>
+          <Link href="/admin" className="header-link hide-sm">Teacher login</Link>
         </div>
       </div>
     </header>
@@ -84,17 +86,28 @@ export default function Portal() {
   const [picked, setPicked] = useState(null);
   const [error, setError] = useState('');
 
+  // Finds one exam by the code the teacher gave out and opens its start screen.
+  const lookup = useCallback(async (raw) => {
+    const code = String(raw || '').trim().toUpperCase().replace(/\s+/g, '');
+    if (!code) throw new Error('Enter the exam code.');
+    const r = await api('/api/exams?code=' + encodeURIComponent(code));
+    const match = r.exams[0];
+    if (!match) throw new Error('No exam found for this code. Check it and try again.');
+    const w = windowState(match);
+    if (w === 'soon') throw new Error(`This exam opens ${when(match.opens_at)}.`);
+    if (w === 'closed') throw new Error('This exam is closed.');
+    setPicked(match);
+  }, []);
+
   const load = useCallback(async () => {
     try {
       const s = await api('/api/state');
       if (s.status === 'none') {
         const list = await api('/api/exams');
         setExams(list.exams);
-        const code = new URLSearchParams(window.location.search).get('exam')?.trim().toUpperCase();
+        const code = new URLSearchParams(window.location.search).get('exam');
         if (code) {
-          const match = list.exams.find(e => (`EX-${e.id}` === code || e.exam_code === code));
-          if (match && windowState(match) === 'open') setPicked(match);
-          else setError('This shared exam is unavailable or not open yet.');
+          try { await lookup(code); } catch (e) { setError(e.message); }
         }
       }
       setState(s);
@@ -102,7 +115,7 @@ export default function Portal() {
     } catch (e) {
       setError(e.message);
     }
-  }, []);
+  }, [lookup]);
 
   useEffect(() => {
     load();
@@ -153,7 +166,7 @@ export default function Portal() {
       {picked ? (
         <StartExam exam={picked} onBack={() => { window.history.replaceState(null, '', window.location.pathname); setPicked(null); setError(''); }} onStart={begin} />
       ) : (
-        <Home exams={exams || []} onPick={setPicked} error={error} />
+        <Home exams={exams || []} onPick={setPicked} onLookup={lookup} error={error} />
       )}
     </>
   );
@@ -161,39 +174,49 @@ export default function Portal() {
 
 /* ------------------------------------------------------------------ */
 
-function Home({ exams, onPick, error }) {
-  const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState('all');
-  const q = query.toLowerCase().trim();
-  const visible = exams.filter((e) =>
-    (filter === 'all' || windowState(e) === filter) &&
-    (!q || `${e.title} ${e.description || ''}`.toLowerCase().includes(q) || `EX-${e.id}`.toLowerCase() === q || e.exam_code?.toLowerCase() === q));
-  const FILTERS = [['all', 'All'], ['open', 'Open now'], ['soon', 'Upcoming'], ['closed', 'Closed']];
+function Home({ exams, onPick, onLookup, error }) {
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+
+  async function submit(e) {
+    e.preventDefault();
+    setBusy(true);
+    setMessage('');
+    try {
+      await onLookup(code);
+    } catch (err) {
+      setMessage(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
-    <main className="page wide">
-      <div className="home-head">
-        <h1>Exams</h1>
-        <p>Pick an exam to get started.</p>
-      </div>
-      {error && <p className="notice" role="alert">{error}</p>}
-      {exams.length === 0 ? (
-        <p className="lead">No exams are open right now. Please check back later.</p>
-      ) : (
-        <>
-          <div className="toolbar">
-            <input className="input" type="search" aria-label="Search exams" placeholder="Search by title or exam code" value={query} onChange={(e) => setQuery(e.target.value)} />
-            <div className="chips" role="group" aria-label="Filter exams">
-              {FILTERS.map(([key, label]) => (
-                <button key={key} type="button" className="chip" aria-pressed={filter === key} onClick={() => setFilter(key)}>{label}</button>
-              ))}
-            </div>
-          </div>
-          {!visible.length && <p className="card muted" style={{ marginTop: 16 }}>No matching exams.</p>}
+    <main className="page wide home">
+      <section className="home-hero">
+        <p className="eyebrow-sm">Online exams</p>
+        <h1>Ready for your <em>exam?</em></h1>
+        <p className="lead">Enter the code your teacher gave you to begin.</p>
+        <form className="code-form" onSubmit={submit}>
+          <input
+            className="code-input" value={code} maxLength={40} aria-label="Exam code" placeholder="EXAM CODE"
+            autoCapitalize="characters" autoComplete="off" autoCorrect="off" spellCheck={false}
+            onChange={(e) => { setCode(e.target.value.toUpperCase().replace(/\s/g, '')); setMessage(''); }}
+          />
+          <button className="btn primary" type="submit" disabled={busy || !code.trim()}>{busy ? 'Checking…' : 'Continue →'}</button>
+        </form>
+        {(message || error) && <p className="notice" role="alert">{message || error}</p>}
+      </section>
+
+      {exams.length > 0 && (
+        <section>
+          <h2 className="section-title">Open to everyone</h2>
           <ul className="exam-cards">
-            {visible.map((e) => {
+            {exams.map((e, idx) => {
               const w = windowState(e);
               return (
-                <li key={e.id} className="exam-card">
+                <li key={e.id} className="exam-card" style={{ '--i': idx }}>
                   <div>
                     <span className={'availability ' + w}>{w === 'open' ? 'Open now' : w === 'soon' ? 'Upcoming' : 'Closed'}</span>
                     <h2>{e.title}</h2>
@@ -202,11 +225,8 @@ function Home({ exams, onPick, error }) {
                       <span className="fact">{e.question_count} questions</span>
                       <span className="fact">{e.total_timer ? `${e.duration_min} min` : 'No time limit'}</span>
                       <span className="fact">{fmtNum(e.question_count * e.marks_correct)} marks</span>
-                      {e.marks_negative > 0 && <span className="fact">−{fmtNum(e.marks_negative)} per wrong</span>}
                     </div>
                     {w === 'soon' && <p className="exam-meta">Opens {when(e.opens_at)}</p>}
-                    {w === 'open' && e.closes_at && <p className="exam-meta">Open until {when(e.closes_at)}</p>}
-                    <p className="exam-meta">Code: {e.exam_code || `EX-${e.id}`}</p>
                   </div>
                   <button className="btn primary" disabled={w !== 'open'} onClick={() => onPick(e)}>
                     {w === 'open' ? 'Start →' : w === 'soon' ? 'Not open yet' : 'Closed'}
@@ -215,8 +235,9 @@ function Home({ exams, onPick, error }) {
               );
             })}
           </ul>
-        </>
+        </section>
       )}
+      <p className="home-foot"><Link href="/admin">Teacher login</Link></p>
     </main>
   );
 }
@@ -248,15 +269,19 @@ function StartExam({ exam, onBack, onStart }) {
 
   return (
     <main className="page">
-      <button className="link-btn" onClick={onBack}>Back to exams</button>
-      <h1 className="page-title" style={{ marginTop: 12 }}>{exam.title}</h1>
-      {exam.description && <p className="lead" style={{ marginBottom: 8 }}>{exam.description}</p>}
-      <div className="facts" style={{ margin: '4px 0 6px' }}>
-        <span className="fact">{exam.question_count} questions</span>
-        <span className="fact">{exam.total_timer ? `${exam.duration_min} minutes` : 'No time limit'}</span>
-        <span className="fact">{fmtNum(exam.question_count * exam.marks_correct)} marks</span>
-        {exam.pass_percent > 0 && <span className="fact">Pass {fmtNum(exam.pass_percent)}%</span>}
-      </div>
+      <button className="back-btn" onClick={onBack}>← All exams</button>
+      <section className="editor-hero start-hero">
+        <div className="editor-hero-main">
+          <h1 className="page-title">{exam.title}</h1>
+          {exam.description && <p className="muted">{exam.description}</p>}
+          <div className="facts" style={{ marginTop: 14 }}>
+            <span className="fact">{exam.question_count} questions</span>
+            <span className="fact">{exam.total_timer ? `${exam.duration_min} minutes` : 'No time limit'}</span>
+            <span className="fact">{fmtNum(exam.question_count * exam.marks_correct)} marks</span>
+            {exam.pass_percent > 0 && <span className="fact">Pass {fmtNum(exam.pass_percent)}%</span>}
+          </div>
+        </div>
+      </section>
 
       {(() => {
         const hide = new Set(exam.hidden_rules || []);
@@ -305,7 +330,7 @@ function StartExam({ exam, onBack, onStart }) {
         )}
         {exam.total_timer && (
           <label className="switch">
-            <span><b>Show the countdown timer</b><small>Turn it off if you prefer not to watch the clock. The exam still ends on time, and you can change this during the exam.</small></span>
+            <span><b>Show the countdown timer</b><small>Choose now. If you leave this off, the timer stays hidden for the whole exam. The exam still ends on time.</small></span>
             <input type="checkbox" checked={showTimer} onChange={(e) => setShowTimer(e.target.checked)} />
           </label>
         )}
@@ -530,11 +555,11 @@ function Exam({ initial, onFinished }) {
   const blockedByOverlay = needFs;
 
   const { num, letter } = useNumbering();
+  const bnExam = questions.filter((x) => /[\u0980-\u09FF]/.test(x.q)).length > questions.length / 2;
   const [showSheet, setShowSheet] = useState(false);
-  const [showTimer, setShowTimer] = useState(true);
+  const [timerOn] = useState(() => readShowTimer()); // chosen on the start screen; if off, the timer stays hidden for the whole exam
+  const [showTimer, setShowTimer] = useState(timerOn);
   const [online, setOnline] = useState(true);
-
-  useEffect(() => { setShowTimer(readShowTimer()); }, []);
   useEffect(() => {
     const up = () => setOnline(true);
     const down = () => setOnline(false);
@@ -544,7 +569,7 @@ function Exam({ initial, onFinished }) {
     return () => { window.removeEventListener('online', up); window.removeEventListener('offline', down); };
   }, []);
   function toggleTimer() {
-    setShowTimer((v) => { saveShowTimer(!v); return !v; });
+    setShowTimer((v) => !v);
   }
 
   return (
@@ -565,6 +590,8 @@ function Exam({ initial, onFinished }) {
             </div>
           </div>
           <div className="exam-top-right">
+            {timerOn && (
+              <>
             {timed && showTimer && <div className="timer sm" role="timer">Q {Number.isFinite(questionLeft) ? formatTime(questionLeft) : '…'}</div>}
             <button
               type="button"
@@ -575,6 +602,8 @@ function Exam({ initial, onFinished }) {
             >
               {showTimer ? (Number.isFinite(remaining) ? formatTime(remaining) : 'Untimed') : Number.isFinite(remaining) && remaining < 5 * 60 * 1000 ? 'Last 5 min' : 'Timer hidden'}
             </button>
+              </>
+            )}
             <Dock />
           </div>
         </div>
@@ -588,15 +617,15 @@ function Exam({ initial, onFinished }) {
         <section className="paper">
           {q ? (
             <>
-              <div className="q-meta">
+              <div className="q-meta" key={`m${q.id}`}>
                 <span className="q-no">{num(questions.findIndex((x) => x.id === q.id) + 1, q.q)}</span>
                 <span className="q-of">Choose one answer</span>
               </div>
-              <h2 className="question"><MathText text={q.q} /></h2>
-              <fieldset className="options" disabled={over || saving}>
+              <h2 className="question" key={`q${q.id}`}><MathText text={q.q} /></h2>
+              <fieldset className="options" key={`o${q.id}`} disabled={over || saving}>
                 <legend className="sr-only">Answer options</legend>
                 {q.options.map((option, pos) => (
-                  <label key={option.i} className={'option' + (selected === option.i ? ' picked' : '')}>
+                  <label key={option.i} className={'option' + (selected === option.i ? ' picked' : '')} style={{ '--i': pos }}>
                     <input
                       type="radio"
                       name={`q${q.id}`}
@@ -610,7 +639,7 @@ function Exam({ initial, onFinished }) {
               </fieldset>
             </>
           ) : (
-            <div className="done">
+            <div className="all-done">
               <h2>You have answered every question.</h2>
               <p>Submit now to see your marks, or wait for the timer to run out.</p>
               <button className="btn primary" onClick={() => setConfirming(true)} disabled={over}>
@@ -647,7 +676,7 @@ function Exam({ initial, onFinished }) {
                   aria-label={`Question ${i + 1}, ${isDone ? 'answered' : 'not answered'}`}
                   aria-current={i === current ? 'step' : undefined}
                 >
-                  {num(i + 1, item.q)}
+                  {num(i + 1, bnExam ? 'ক' : 'a')}
                 </button>
               );
             })}
@@ -743,19 +772,20 @@ function Result({ state, onLeave, error }) {
   return (
     <>
       <SiteHeader />
+      {state.passed === true && <Confetti />}
       <main className="page">
         <h1 className="page-title">{state.examTitle}</h1>
         <p className="muted">Result for {state.studentName}</p>
         {state.submissionId && <div className="card"><label htmlFor="submission-id">Unique submission ID</label><input id="submission-id" className="input" readOnly value={state.submissionId} onFocus={e => e.target.select()} /><p className="help">Keep this reference for your instructor.</p></div>}
         <div className="result-summary">
           <div className={'ring ' + (state.passed === true ? 'pass' : state.passed === false ? 'fail' : '')} style={{ '--p': Math.max(0, Math.min(100, state.percent)) }}>
-            <b>{fmtNum(state.percent)}%</b>
+            <b><CountUp value={state.percent} />%</b>
           </div>
           <div>
-            <p className="score">{fmtNum(state.score)} / {fmtNum(state.totalMarks)} marks</p>
+            <p className="score"><CountUp value={state.score} /> / {fmtNum(state.totalMarks)} marks</p>
             <p className="score-sub">{markingText(state.markCorrect, state.markNegative).slice(0, 2).join(' ')}</p>
           </div>
-          <div className="metric-grid">{[['Correct', state.correct], ['Wrong', state.wrong], ['Skipped', state.unanswered]].map(([label, value]) => <div className="metric" key={label}><span>{label}</span><strong>{value}</strong></div>)}</div>
+          <div className="metric-grid">{[['Correct', state.correct], ['Wrong', state.wrong], ['Skipped', state.unanswered]].map(([label, value], idx) => <div className="metric" key={label} style={{ '--i': idx }}><span>{label}</span><strong><CountUp value={value} decimals={0} duration={900} /></strong></div>)}</div>
         </div>
         {state.passed !== null && (
           <p className={'verdict ' + (state.passed ? 'pass' : 'fail')}>

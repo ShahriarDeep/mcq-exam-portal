@@ -38,7 +38,7 @@ export default function AnalysisTab({ exam, call }) {
       </div>
 
       <div className="table-wrap">
-        <table className="table">
+        <table className="table stack">
           <thead>
             <tr>
               <th>#</th>

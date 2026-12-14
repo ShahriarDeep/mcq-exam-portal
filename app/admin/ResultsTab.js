@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { fmtNum } from '@/lib/client';
 import ReviewList from '@/components/ReviewList';
 import StatusBadge from '@/components/StatusBadge';
+import { Histogram, Donut } from '@/components/Charts';
 
 const fmtDate = (d) =>
   d ? new Date(d).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : '';
@@ -155,16 +156,27 @@ export default function ResultsTab({ exam, call, onChanged }) {
       <div className="stats">
         <div className="stat"><b>{done.length}</b><span>Submitted</span></div>
         <div className="stat"><b>{data.attempts.length - done.length}</b><span>In progress</span></div>
-        <div className="stat"><b>{avg === null ? '-' : `${fmtNum(avg)}%`}</b><span>Average percentage</span></div>
+        <div className="stat"><b>{avg === null ? '-' : `${fmtNum(avg)}%`}</b><span>Average</span></div>
         <div className="stat"><b>{percents.length ? `${fmtNum(Math.max(...percents))}%` : '-'}</b><span>Highest</span></div>
         <div className="stat"><b>{percents.length ? `${fmtNum(Math.min(...percents))}%` : '-'}</b><span>Lowest</span></div>
-        {hasPass && (
-          <div className="stat">
-            <b>{done.length ? `${passCount} of ${done.length}` : '-'}</b>
-            <span>Passed (pass mark {fmtNum(exam.pass_percent)}%)</span>
-          </div>
-        )}
       </div>
+
+      {done.length > 0 && (
+        <div className="grid-2 charts">
+          <section className="card">
+            <h2 className="card-title">Score distribution</h2>
+            <p className="help">Number of students in each 10% band.</p>
+            <Histogram values={percents} passPercent={hasPass ? exam.pass_percent : 0} />
+          </section>
+          {hasPass && (
+            <section className="card donut-card">
+              <h2 className="card-title">Pass rate</h2>
+              <Donut percent={(passCount / done.length) * 100} label={`${passCount} of ${done.length} passed`} tone="pass" />
+              <p className="help">Pass mark {fmtNum(exam.pass_percent)}%</p>
+            </section>
+          )}
+        </div>
+      )}
 
       <div className="section-head" style={{ marginTop: 8 }}>
         <h2>Answer sheets ({rows.length} of {data.attempts.length})</h2>
@@ -184,7 +196,7 @@ export default function ResultsTab({ exam, call, onChanged }) {
         <p className="muted">No matching submissions.</p>
       ) : (
         <div className="table-wrap">
-          <table className="table">
+          <table className="table stack">
             <thead>
               <tr>
                 <th>Name</th>
@@ -201,16 +213,16 @@ export default function ResultsTab({ exam, call, onChanged }) {
             <tbody>
               {rows.map((a) => (
                 <tr key={a.id}>
-                  <td><strong>{a.name}</strong></td>
-                  <td>{a.ref}</td><td style={{overflowWrap:'anywhere'}}>{a.id}</td>
-                  <td className="num">
+                  <td data-label="Name"><strong>{a.name}</strong></td>
+                  <td data-label="Roll / ID">{a.ref}</td><td data-label="Submission" style={{overflowWrap:'anywhere'}}>{a.id}</td>
+                  <td className="num" data-label="Score">
                     {a.score === null ? '-' : `${fmtNum(a.score)} / ${fmtNum(a.totalMarks)}`}
                   </td>
-                  <td className="num">{a.percent === null ? '-' : `${fmtNum(a.percent)}%`}</td>
-                  <td><PassBadge passed={a.passed} /></td>
-                  <td className="num">{a.violations}</td>
-                  <td><StatusBadge status={a.status} /></td>
-                  <td>{fmtDate(a.startedAt)}</td>
+                  <td className="num" data-label="Percent">{a.percent === null ? '-' : `${fmtNum(a.percent)}%`}</td>
+                  <td data-label="Result"><PassBadge passed={a.passed} /></td>
+                  <td className="num" data-label="Warnings">{a.violations}</td>
+                  <td data-label="Status"><StatusBadge status={a.status} /></td>
+                  <td data-label="Started">{fmtDate(a.startedAt)}</td>
                   <td>
                     <div className="actions">
                       <button className="btn ghost small" onClick={() => view(a.id)}>Answer sheet</button>
