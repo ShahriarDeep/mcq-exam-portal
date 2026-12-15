@@ -60,6 +60,7 @@ export const PATCH = route(async (request, { params }) => {
       shuffle_questions = COALESCE(${v.shuffle_questions ?? null}::boolean, shuffle_questions),
       shuffle_options = COALESCE(${v.shuffle_options ?? null}::boolean, shuffle_options),
       detect_cheating = COALESCE(${v.detect_cheating ?? null}::boolean, detect_cheating),
+      watermark = COALESCE(${v.watermark ?? null}::boolean, watermark),
       max_violations = COALESCE(${v.max_violations ?? null}::int, max_violations),
       require_fullscreen = COALESCE(${v.require_fullscreen ?? null}::boolean, require_fullscreen),
       access_code = COALESCE(${v.access_code ?? null}::text, access_code),

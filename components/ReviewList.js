@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import MathText from './MathText';
 import { useNumbering } from './NumberingProvider';
+import { stripLead } from '@/lib/numerals';
 
 
 // Shows every question with the chosen answer and the correct answer.
@@ -25,7 +26,7 @@ export default function ReviewList({ review }) {
           return (
             <li key={r.id ?? i} className={'review ' + (ok ? 'ok' : 'bad')}>
               <p className="review-q">
-                {num(i + 1, r.q)}. <MathText text={r.q} />
+                {num(i + 1, r.q)}. <MathText text={stripLead(r.q)} />
               </p>
               <ul className="review-opts">
                 {r.options.map((option, j) => {

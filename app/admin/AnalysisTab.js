@@ -3,6 +3,7 @@
 import { Fragment, useEffect, useState } from 'react';
 import MathText from '@/components/MathText';
 import { useNumbering } from '@/components/NumberingProvider';
+import { stripLead } from '@/lib/numerals';
 
 const LETTERS = 'ABCDEF';
 
@@ -55,7 +56,7 @@ export default function AnalysisTab({ exam, call }) {
                   <td>{it.number}</td>
                   <td>
                     <button className="link-btn" style={{ textAlign: 'left' }} onClick={() => setOpen(open === it.id ? null : it.id)}>
-                      <MathText text={it.text.length > 90 ? it.text.slice(0, 90) + '…' : it.text} />
+                      <MathText text={(() => { const t = stripLead(it.text); return t.length > 90 ? t.slice(0, 90) + '…' : t; })()} />
                     </button>
                   </td>
                   <td>

@@ -3,22 +3,27 @@
 import Link from 'next/link';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { motion } from 'framer-motion';
-import { RotatingWord, QuoteCard, Marquee, Section, Steps, Features, Tips, Faq } from '@/components/home/HomeSections';
 import { api, fmtNum } from '@/lib/client';
 import ReviewList from '@/components/ReviewList';
 import MathText from '@/components/MathText';
 import Dock from '@/components/Dock';
 
-const Hero3D = dynamic(() => import('@/components/home/Hero3D'), { ssr: false });
+const HomeView = dynamic(() => import('@/components/home/HomeView'), { loading: () => <main className="page" aria-busy="true" /> });
 import CountUp from '@/components/CountUp';
 import Confetti from '@/components/Confetti';
 import { useNumbering } from '@/components/NumberingProvider';
+import { stripLead } from '@/lib/numerals';
 
 const when = (d) => new Date(d).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
 
 function readShowTimer() {
   try { return localStorage.getItem('showTimer') !== '0'; } catch { return true; }
+}
+function readShowCount() {
+  try { return localStorage.getItem('showCount') !== '0'; } catch { return true; }
+}
+function saveShowCount(on) {
+  try { localStorage.setItem('showCount', on ? '1' : '0'); } catch { /* ignore */ }
 }
 function saveShowTimer(on) {
   try { localStorage.setItem('showTimer', on ? '1' : '0'); } catch { /* ignore */ }
@@ -195,120 +200,13 @@ export default function Portal() {
       {picked ? (
         <StartExam exam={picked} onBack={() => { window.history.replaceState(null, '', window.location.pathname); setPicked(null); setError(''); }} onStart={begin} />
       ) : (
-        <Home exams={exams || []} onPick={setPicked} onLookup={lookup} error={error} />
+        <HomeView exams={exams || []} onPick={setPicked} onLookup={lookup} error={error} windowState={windowState} when={when} />
       )}
     </>
   );
 }
 
 /* ------------------------------------------------------------------ */
-
-function Home({ exams, onPick, onLookup, error }) {
-  const [code, setCode] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState('');
-
-  async function submit(e) {
-    e.preventDefault();
-    setBusy(true);
-    setMessage('');
-    try {
-      await onLookup(code);
-    } catch (err) {
-      setMessage(err.message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <main className="home overflow-x-clip">
-      <section className="relative border-b-2 border-edge">
-        <div className="absolute inset-0 opacity-40 sm:opacity-100"><Hero3D /></div>
-        <div className="relative z-10 mx-auto max-w-6xl px-4 pb-24 pt-10 sm:pb-28 sm:pt-16">
-          <motion.p
-            initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}
-            className="mb-5 inline-block rounded-full border-2 border-edge bg-accent2 px-3 py-1 font-mono text-xs font-bold uppercase tracking-[.14em] text-on shadow-[2px_2px_0_var(--edge)]"
-          >
-            Online exams &middot; অনলাইন পরীক্ষা
-          </motion.p>
-          <motion.h1
-            initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: 0.05 }}
-            className="max-w-3xl font-display text-[clamp(2.5rem,9.5vw,5.6rem)] font-extrabold leading-[1.02] tracking-[-.02em]"
-          >
-            Take your <RotatingWord /> with confidence.
-          </motion.h1>
-          <motion.p
-            initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.2 }}
-            className="mt-5 max-w-xl text-lg text-muted"
-          >
-            Enter the code your teacher gave you and begin. No sign-up, no waiting.
-          </motion.p>
-          <motion.form
-            onSubmit={submit}
-            initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.25 }}
-            className="code-form mt-7"
-          >
-            <input
-              className="code-input" value={code} maxLength={40} aria-label="Exam code" placeholder="EXAM CODE"
-              autoCapitalize="characters" autoComplete="off" autoCorrect="off" spellCheck={false}
-              onChange={(e) => { setCode(e.target.value.toUpperCase().replace(/\s/g, '')); setMessage(''); }}
-            />
-            <button className="btn primary" type="submit" disabled={busy || !code.trim()}>{busy ? 'Checking…' : 'Start →'}</button>
-          </motion.form>
-          {(message || error) && <p className="notice" role="alert" style={{ maxWidth: 560 }}>{message || error}</p>}
-          <QuoteCard />
-        </div>
-      </section>
-
-      <Marquee />
-
-      {exams.length > 0 && (
-        <section className="mx-auto w-full max-w-6xl px-4 pt-14">
-          <h2 className="mb-2 font-display text-3xl font-extrabold">Open to everyone</h2>
-          <ul className="exam-cards">
-            {exams.map((e, idx) => {
-              const w = windowState(e);
-              return (
-                <li key={e.id} className="exam-card" style={{ '--i': idx }}>
-                  <div>
-                    <span className={'availability ' + w}>{w === 'open' ? 'Open now' : w === 'soon' ? 'Upcoming' : 'Closed'}</span>
-                    <h2>{e.title}</h2>
-                    {e.description && <p className="muted" style={{ fontSize: '.92rem' }}>{e.description}</p>}
-                    <div className="facts">
-                      <span className="fact">{e.question_count} questions</span>
-                      <span className="fact">{e.total_timer ? `${e.duration_min} min` : 'No time limit'}</span>
-                      <span className="fact">{fmtNum(e.question_count * e.marks_correct)} marks</span>
-                    </div>
-                    {w === 'soon' && <p className="exam-meta">Opens {when(e.opens_at)}</p>}
-                  </div>
-                  <button className="btn primary" disabled={w !== 'open'} onClick={() => onPick(e)}>
-                    {w === 'open' ? 'Start →' : w === 'soon' ? 'Not open yet' : 'Closed'}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      )}
-
-      <Section eyebrow="How it works" title="Three steps. That is all."><Steps /></Section>
-      <Section eyebrow="What you get" title="Built for how students really take exams."><Features /></Section>
-      <Section eyebrow="Before you begin" title="A little preparation goes a long way."><Tips /></Section>
-      <Section eyebrow="Good to know" title="Questions, answered."><Faq /></Section>
-
-      <footer className="border-t-2 border-edge bg-ink text-bg">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-8">
-          <div>
-            <p className="font-display text-xl font-extrabold">MCQ Exam Portal</p>
-            <p className="mt-1 text-sm opacity-70">Calm, fair and fast online exams. পরীক্ষা হোক নির্ভার।</p>
-          </div>
-          <Link href="/admin" className="rounded-xl border-2 border-bg px-4 py-2 font-display text-sm font-extrabold text-bg no-underline hover:bg-bg hover:text-ink">Teacher login</Link>
-        </div>
-      </footer>
-    </main>
-  );
-}
 
 /* ------------------------------------------------------------------ */
 
@@ -320,11 +218,13 @@ function StartExam({ exam, onBack, onStart }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [showTimer, setShowTimer] = useState(true);
-  useEffect(() => { setShowTimer(readShowTimer()); }, []);
+  const [showCount, setShowCount] = useState(true);
+  useEffect(() => { setShowTimer(readShowTimer()); setShowCount(readShowCount()); }, []);
 
   async function submit(e) {
     e.preventDefault();
     saveShowTimer(showTimer);
+    saveShowCount(showCount);
     setBusy(true);
     setError('');
     try {
@@ -402,6 +302,10 @@ function StartExam({ exam, onBack, onStart }) {
             <input type="checkbox" checked={showTimer} onChange={(e) => setShowTimer(e.target.checked)} />
           </label>
         )}
+        <label className="switch">
+          <span><b>Show how many I have answered</b><small>For example 120/200. Choose now. If you leave this off, the count stays hidden for the whole exam.</small></span>
+          <input type="checkbox" checked={showCount} onChange={(e) => setShowCount(e.target.checked)} />
+        </label>
         <button
           className="btn primary" type="submit"
           disabled={busy || !name.trim() || (exam.needs_code && !code.trim())}
@@ -457,7 +361,7 @@ function Exam({ initial, onFinished }) {
     if (finishing.current) return;
     finishing.current = true;
     try {
-      const s = await api('/api/finish', { method: 'POST' });
+      const s = await api('/api/finish', { method: 'POST', retries: 3 });
       onFinished(s);
     } catch {
       finishing.current = false;
@@ -566,7 +470,7 @@ function Exam({ initial, onFinished }) {
 
   /* faint watermark with the student's name */
   const watermark = useMemo(() => {
-    if (!proctor.detect) return null;
+    if (!proctor.detect || proctor.watermark === false) return null;
     const name = String(initial.studentName).replace(/[^\p{L}\p{N} ._-]/gu, '').slice(0, 40);
     const svg =
       "<svg xmlns='http://www.w3.org/2000/svg' width='280' height='180'>" +
@@ -594,7 +498,7 @@ function Exam({ initial, onFinished }) {
     if (saving || over || current < 0) return;
     setMessage('');
 
-    if (timed) { setSaving(true); try { onFinished(await api('/api/answer', { method: 'POST', body: { qid: questions[current].id, choice: selected } })); } catch(e) { setMessage(e.message); } finally { setSaving(false); } return; }
+    if (timed) { setSaving(true); try { onFinished(await api('/api/answer', { method: 'POST', retries: 2, body: { qid: questions[current].id, choice: selected } })); } catch(e) { setMessage(e.message); } finally { setSaving(false); } return; }
     // Nothing picked: skip to the next open question.
     if (selected === null) {
       const n = nextOpen(current, questions, answered);
@@ -609,16 +513,28 @@ function Exam({ initial, onFinished }) {
     // Something picked: save it (locks it), then move on.
     setSaving(true);
     try {
-      await api('/api/answer', { method: 'POST', body: { qid: questions[current].id, choice: selected } });
+      await api('/api/answer', { method: 'POST', retries: 2, body: { qid: questions[current].id, choice: selected } });
       commit();
     } catch (e) {
       if (e.message === 'over') finish();
       else if (e.message === 'locked') commit();
+      else if (e.offline) { pendingRef.current = true; setMessage('You are offline. Your answer is kept and will be saved automatically when you reconnect.'); }
       else setMessage(e.message);
     } finally {
       setSaving(false);
     }
   }
+
+  // After a dropped connection: retry the waiting save as soon as the network is back.
+  const pendingRef = useRef(false);
+  const nextRef = useRef(null);
+  nextRef.current = onNext;
+  useEffect(() => {
+    const retry = () => { if (pendingRef.current && navigator.onLine) { pendingRef.current = false; nextRef.current?.(); } };
+    window.addEventListener('online', retry);
+    const id = setInterval(retry, 5000);
+    return () => { window.removeEventListener('online', retry); clearInterval(id); };
+  }, []);
 
   const blockedByOverlay = needFs;
 
@@ -628,6 +544,7 @@ function Exam({ initial, onFinished }) {
   const pickRef = useRef(null);
   const onPick = useCallback((i) => pickRef.current?.(i), []);
   pickRef.current = (i) => { goTo(i); setShowSheet(false); };
+  const [countOn] = useState(() => readShowCount()); // chosen on the start screen
   const [timerOn] = useState(() => readShowTimer()); // chosen on the start screen; if off, the timer stays hidden for the whole exam
   const [showTimer, setShowTimer] = useState(timerOn);
   const [online, setOnline] = useState(true);
@@ -678,10 +595,12 @@ function Exam({ initial, onFinished }) {
             <Dock full />
           </div>
         </div>
-        <div className="exam-progress-row">
-          <progress className="exam-meter" value={answeredCount} max={total || 1} aria-label="Saved answers" />
-          <span>{answeredCount}/{total}</span>
-        </div>
+        {countOn && (
+          <div className="exam-progress-row">
+            <progress className="exam-meter" value={answeredCount} max={total || 1} aria-label="Saved answers" />
+            <span>{answeredCount}/{total}</span>
+          </div>
+        )}
       </header>
 
       <main className="exam-col">
@@ -692,7 +611,7 @@ function Exam({ initial, onFinished }) {
                 <span className="q-no">{num(questions.findIndex((x) => x.id === q.id) + 1, q.q)}</span>
                 <span className="q-of">Choose one answer</span>
               </div>
-              <h2 className="question" key={`q${q.id}`}><MathText text={q.q} /></h2>
+              <h2 className="question" key={`q${q.id}`}><MathText text={stripLead(q.q)} /></h2>
               <fieldset className="options" key={`o${q.id}`} disabled={over || saving}>
                 <legend className="sr-only">Answer options</legend>
                 {q.options.map((option, pos) => (
@@ -726,7 +645,7 @@ function Exam({ initial, onFinished }) {
           <div className="sheet-head">
             <div>
               <h2>Questions</h2>
-              <p className="counts">{answeredCount} answered · {open} left</p>
+              {countOn && <p className="counts">{answeredCount} answered · {open} left</p>}
             </div>
             <button type="button" className="sheet-close" onClick={() => setShowSheet(false)} aria-label="Close">✕</button>
           </div>
@@ -748,7 +667,7 @@ function Exam({ initial, onFinished }) {
         <div className="action-bar">
           <div className="action-bar-inner">
             <button type="button" className="btn ghost palette-btn" onClick={() => setShowSheet(true)}>
-              ☰ {answeredCount}/{total}
+              ☰ {countOn ? `${answeredCount}/${total}` : 'Questions'}
             </button>
             <button className="btn primary grow" onClick={onNext} disabled={saving || over}>
               {saving ? 'Saving…' : selected === null ? 'Skip →' : 'Save & next →'}

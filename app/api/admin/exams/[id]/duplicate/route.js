@@ -20,12 +20,12 @@ export const POST = route(async (request, { params }) => {
         title, description, duration_min, marks_correct, marks_negative, status, show_answers,
         allow_retake, pass_percent, shuffle_questions, shuffle_options, detect_cheating,
         max_violations, require_fullscreen, access_code, total_timer, question_seconds,
-        registration_fields, ref_mode, hidden_rules, custom_instructions, exam_code, listed
+        registration_fields, ref_mode, hidden_rules, custom_instructions, exam_code, listed, watermark
       )
       SELECT left(title, 190) || ' (copy)', description, duration_min, marks_correct, marks_negative,
         'draft', show_answers, allow_retake, pass_percent, shuffle_questions, shuffle_options,
         detect_cheating, max_violations, require_fullscreen, access_code, total_timer,
-        question_seconds, registration_fields, ref_mode, hidden_rules, custom_instructions, ${code}::text, FALSE
+        question_seconds, registration_fields, ref_mode, hidden_rules, custom_instructions, ${code}::text, FALSE, watermark
       FROM exams WHERE id = ${id}
       RETURNING id
     ), copied AS (

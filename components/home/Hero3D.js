@@ -20,6 +20,8 @@ export default function Hero3D() {
       if (disposed) return;
 
       const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      const weak = (navigator.deviceMemory && navigator.deviceMemory < 4) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 3) || navigator.connection?.saveData;
+      if (weak) return; // older phones and data-saver mode: no 3D, the page still looks complete
       const small = window.innerWidth < 700;
       let renderer;
       try {
@@ -35,10 +37,10 @@ export default function Hero3D() {
 
       const css = () => getComputedStyle(document.documentElement);
       const read = () => ({
-        accent: css().getPropertyValue('--accent').trim() || '#ff5a36',
-        amber: css().getPropertyValue('--accent-2').trim() || '#ffb21f',
-        teal: css().getPropertyValue('--teal').trim() || '#19c3b1',
-        ink: css().getPropertyValue('--edge').trim() || '#0b1f3a',
+        accent: css().getPropertyValue('--accent').trim() || '#0e8386',
+        amber: css().getPropertyValue('--accent-2').trim() || '#eaa93a',
+        teal: css().getPropertyValue('--teal').trim() || '#15a99a',
+        ink: css().getPropertyValue('--ink').trim() || '#12282e',
       });
       let colors = read();
 
@@ -54,7 +56,7 @@ export default function Hero3D() {
       ];
       const meshes = specs.map((sp, i) => {
         const fill = new THREE.Mesh(sp.geo, new THREE.MeshToonMaterial({ color: colors[sp.key] }));
-        const line = new THREE.LineSegments(new THREE.EdgesGeometry(sp.geo), new THREE.LineBasicMaterial({ color: colors.ink }));
+        const line = new THREE.LineSegments(new THREE.EdgesGeometry(sp.geo), new THREE.LineBasicMaterial({ color: colors.ink, transparent: true, opacity: 0.35 }));
         const holder = new THREE.Group();
         holder.add(fill, line);
         holder.position.set(...sp.pos);
@@ -95,9 +97,12 @@ export default function Hero3D() {
       window.addEventListener('pointermove', onMove, { passive: true });
 
       let visible = true; let raf = 0; const clock = new THREE.Clock();
-      const frame = () => {
+      let lastDraw = 0;
+      const frame = (now) => {
         raf = 0;
         if (disposed || !visible || document.hidden) return;
+        if (small && now - lastDraw < 33) { raf = requestAnimationFrame(frame); return; } // about 30 frames a second on phones
+        lastDraw = now;
         const t = clock.getElapsedTime();
         meshes.forEach((m) => {
           m.rotation.x = t * m.userData.spin[0];

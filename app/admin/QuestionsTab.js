@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import MathText from '@/components/MathText';
 import { useNumbering } from '@/components/NumberingProvider';
+import { stripLead } from '@/lib/numerals';
 
 const LETTERS = 'ABCDEF';
 const MATH_TXT = `1. $\\sqrt[12]{2^8 \\sqrt{2^6 \\sqrt{2^4}}}$ এর সরল মান কত?
@@ -300,7 +301,7 @@ export default function QuestionsTab({ examId, questions, attemptCount, call, re
             ) : (
               <li key={q.id} className="q-item">
                 <div className="q-head">
-                  <p className="q-text">{num(i + 1, q.text)}. <MathText text={q.text} /></p>
+                  <p className="q-text">{num(i + 1, q.text)}. <MathText text={stripLead(q.text)} /></p>
                   <div className="q-actions">
                     <button className="btn ghost small" onClick={() => { setEditing(q.id); setError(''); }}>Edit</button>
                     <button className="btn danger small" onClick={() => remove(q.id)}>Delete</button>

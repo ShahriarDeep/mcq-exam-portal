@@ -2,6 +2,7 @@
 
 import { memo, useMemo } from 'react';
 import katex from 'katex';
+import { splitAutoMath } from '@/lib/auto-math';
 
 // Splits text into plain parts and math parts.
 //   $...$   inline math      $$...$$   display math
@@ -18,22 +19,25 @@ function render(tex, display) {
 }
 
 function MathText({ text = '' }) {
-  const { parts, bn } = useMemo(() => ({
-    parts: String(text ?? '').split(MATH),
-    bn: /[\u0980-\u09FF]/.test(String(text ?? '')),
-  }), [text]);
+  const { pieces, bn } = useMemo(() => {
+    const src = String(text ?? '');
+    const list = [];
+    for (const part of src.split(MATH)) {
+      if (part.startsWith('$$') && part.endsWith('$$') && part.length > 4) list.push({ m: part.slice(2, -2), display: true });
+      else if (part.startsWith('$') && part.endsWith('$') && part.length > 2) list.push({ m: part.slice(1, -1) });
+      else for (const p of splitAutoMath(part)) list.push(p);
+    }
+    return { pieces: list, bn: /[\u0980-\u09FF]/.test(src) };
+  }, [text]);
   return (
     <span className={bn ? 'bn-text' : undefined}>
-      {parts.map((part, i) => {
-        if (part.startsWith('$$') && part.endsWith('$$') && part.length > 4) {
-          const html = render(part.slice(2, -2), true);
-          return html ? <span key={i} dangerouslySetInnerHTML={{ __html: html }} /> : <span key={i}>{part}</span>;
+      {pieces.map((p, i) => {
+        if (p.m !== undefined) {
+          const html = render(p.m, !!p.display);
+          if (html) return <span key={i} dangerouslySetInnerHTML={{ __html: html }} />;
+          return <span key={i}>{p.m}</span>;
         }
-        if (part.startsWith('$') && part.endsWith('$') && part.length > 2) {
-          const html = render(part.slice(1, -1), false);
-          return html ? <span key={i} dangerouslySetInnerHTML={{ __html: html }} /> : <span key={i}>{part}</span>;
-        }
-        return <span key={i}>{part}</span>;
+        return <span key={i}>{p.t}</span>;
       })}
     </span>
   );
