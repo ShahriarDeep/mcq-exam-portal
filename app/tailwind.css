@@ -1,0 +1,23 @@
+/* Tailwind: theme and utilities only (no preflight), layered above the legacy styles. */
+@layer theme, base, legacy, utilities;
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities);
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface2: var(--surface-2);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-edge: var(--edge);
+  --color-accent: var(--accent);
+  --color-accent2: var(--accent-2);
+  --color-tint: var(--accent-tint);
+  --color-teal: var(--teal);
+  --color-on: var(--on-accent);
+  --font-display: var(--font-display);
+  --font-serif: var(--font-serif);
+  --font-mono: var(--font-mono);
+  --font-sans: var(--font);
+}

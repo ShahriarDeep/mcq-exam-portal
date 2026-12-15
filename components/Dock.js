@@ -11,7 +11,7 @@ const TITLE = {
 };
 
 // Small pair of buttons: numbering style and light / dark theme.
-export default function Dock() {
+export default function Dock({ full = false }) {
   const { mode, cycle } = useNumbering();
   const [theme, setTheme] = useState('light');
   const [zoom, setZoom] = useState(1);
@@ -37,12 +37,16 @@ export default function Dock() {
 
   return (
     <div className="dock">
-      <button type="button" className="dock-btn" onClick={cycle} title={TITLE[mode]} aria-label={TITLE[mode]}>
-        {LABEL[mode]}
-      </button>
-      <button type="button" className="dock-btn" onClick={cycleZoom} title="Text size" aria-label="Change text size">
-        {zoom > 1.2 ? 'A⁺⁺' : zoom > 1 ? 'A⁺' : 'A'}
-      </button>
+      {full && (
+        <>
+          <button type="button" className="dock-btn" onClick={cycle} title={TITLE[mode]} aria-label={TITLE[mode]}>
+            {LABEL[mode]}
+          </button>
+          <button type="button" className="dock-btn" onClick={cycleZoom} title="Text size" aria-label="Change text size">
+            {zoom > 1.2 ? 'A⁺⁺' : zoom > 1 ? 'A⁺' : 'A'}
+          </button>
+        </>
+      )}
       <button
         type="button" className="dock-btn" onClick={toggleTheme}
         title={theme === 'dark' ? 'Light mode' : 'Dark mode'}

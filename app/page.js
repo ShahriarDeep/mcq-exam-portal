@@ -1,11 +1,16 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
+import { motion } from 'framer-motion';
+import { RotatingWord, QuoteCard, Marquee, Section, Steps, Features, Tips, Faq } from '@/components/home/HomeSections';
 import { api, fmtNum } from '@/lib/client';
 import ReviewList from '@/components/ReviewList';
 import MathText from '@/components/MathText';
 import Dock from '@/components/Dock';
+
+const Hero3D = dynamic(() => import('@/components/home/Hero3D'), { ssr: false });
 import CountUp from '@/components/CountUp';
 import Confetti from '@/components/Confetti';
 import { useNumbering } from '@/components/NumberingProvider';
@@ -18,6 +23,30 @@ function readShowTimer() {
 function saveShowTimer(on) {
   try { localStorage.setItem('showTimer', on ? '1' : '0'); } catch { /* ignore */ }
 }
+
+// The question grid. Memoised: the exam timer ticks every second, but the grid only changes when answers do.
+const Palette = memo(function Palette({ questions, answered, current, locked, bnExam, num, onPick }) {
+  return (
+    <div className="bubbles">
+      {questions.map((item, i) => {
+        const isDone = answered[item.id] !== undefined;
+        return (
+          <button
+            key={item.id}
+            type="button"
+            className={'bubble ' + (isDone ? 'done' : 'todo') + (i === current ? ' current' : '')}
+            disabled={locked || isDone}
+            onClick={() => onPick(i)}
+            aria-label={`Question ${i + 1}, ${isDone ? 'answered' : 'not answered'}`}
+            aria-current={i === current ? 'step' : undefined}
+          >
+            {num(i + 1, bnExam ? 'ক' : 'a')}
+          </button>
+        );
+      })}
+    </div>
+  );
+});
 
 function formatTime(ms) {
   const total = Math.max(0, Math.ceil(ms / 1000));
@@ -193,25 +222,50 @@ function Home({ exams, onPick, onLookup, error }) {
   }
 
   return (
-    <main className="page wide home">
-      <section className="home-hero">
-        <p className="eyebrow-sm">Online exams</p>
-        <h1>Ready for your <em>exam?</em></h1>
-        <p className="lead">Enter the code your teacher gave you to begin.</p>
-        <form className="code-form" onSubmit={submit}>
-          <input
-            className="code-input" value={code} maxLength={40} aria-label="Exam code" placeholder="EXAM CODE"
-            autoCapitalize="characters" autoComplete="off" autoCorrect="off" spellCheck={false}
-            onChange={(e) => { setCode(e.target.value.toUpperCase().replace(/\s/g, '')); setMessage(''); }}
-          />
-          <button className="btn primary" type="submit" disabled={busy || !code.trim()}>{busy ? 'Checking…' : 'Continue →'}</button>
-        </form>
-        {(message || error) && <p className="notice" role="alert">{message || error}</p>}
+    <main className="home overflow-x-clip">
+      <section className="relative border-b-2 border-edge">
+        <div className="absolute inset-0 opacity-40 sm:opacity-100"><Hero3D /></div>
+        <div className="relative z-10 mx-auto max-w-6xl px-4 pb-24 pt-10 sm:pb-28 sm:pt-16">
+          <motion.p
+            initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}
+            className="mb-5 inline-block rounded-full border-2 border-edge bg-accent2 px-3 py-1 font-mono text-xs font-bold uppercase tracking-[.14em] text-on shadow-[2px_2px_0_var(--edge)]"
+          >
+            Online exams &middot; অনলাইন পরীক্ষা
+          </motion.p>
+          <motion.h1
+            initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: 0.05 }}
+            className="max-w-3xl font-display text-[clamp(2.5rem,9.5vw,5.6rem)] font-extrabold leading-[1.02] tracking-[-.02em]"
+          >
+            Take your <RotatingWord /> with confidence.
+          </motion.h1>
+          <motion.p
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.2 }}
+            className="mt-5 max-w-xl text-lg text-muted"
+          >
+            Enter the code your teacher gave you and begin. No sign-up, no waiting.
+          </motion.p>
+          <motion.form
+            onSubmit={submit}
+            initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.25 }}
+            className="code-form mt-7"
+          >
+            <input
+              className="code-input" value={code} maxLength={40} aria-label="Exam code" placeholder="EXAM CODE"
+              autoCapitalize="characters" autoComplete="off" autoCorrect="off" spellCheck={false}
+              onChange={(e) => { setCode(e.target.value.toUpperCase().replace(/\s/g, '')); setMessage(''); }}
+            />
+            <button className="btn primary" type="submit" disabled={busy || !code.trim()}>{busy ? 'Checking…' : 'Start →'}</button>
+          </motion.form>
+          {(message || error) && <p className="notice" role="alert" style={{ maxWidth: 560 }}>{message || error}</p>}
+          <QuoteCard />
+        </div>
       </section>
 
+      <Marquee />
+
       {exams.length > 0 && (
-        <section>
-          <h2 className="section-title">Open to everyone</h2>
+        <section className="mx-auto w-full max-w-6xl px-4 pt-14">
+          <h2 className="mb-2 font-display text-3xl font-extrabold">Open to everyone</h2>
           <ul className="exam-cards">
             {exams.map((e, idx) => {
               const w = windowState(e);
@@ -237,7 +291,21 @@ function Home({ exams, onPick, onLookup, error }) {
           </ul>
         </section>
       )}
-      <p className="home-foot"><Link href="/admin">Teacher login</Link></p>
+
+      <Section eyebrow="How it works" title="Three steps. That is all."><Steps /></Section>
+      <Section eyebrow="What you get" title="Built for how students really take exams."><Features /></Section>
+      <Section eyebrow="Before you begin" title="A little preparation goes a long way."><Tips /></Section>
+      <Section eyebrow="Good to know" title="Questions, answered."><Faq /></Section>
+
+      <footer className="border-t-2 border-edge bg-ink text-bg">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-8">
+          <div>
+            <p className="font-display text-xl font-extrabold">MCQ Exam Portal</p>
+            <p className="mt-1 text-sm opacity-70">Calm, fair and fast online exams. পরীক্ষা হোক নির্ভার।</p>
+          </div>
+          <Link href="/admin" className="rounded-xl border-2 border-bg px-4 py-2 font-display text-sm font-extrabold text-bg no-underline hover:bg-bg hover:text-ink">Teacher login</Link>
+        </div>
+      </footer>
     </main>
   );
 }
@@ -557,6 +625,9 @@ function Exam({ initial, onFinished }) {
   const { num, letter } = useNumbering();
   const bnExam = questions.filter((x) => /[\u0980-\u09FF]/.test(x.q)).length > questions.length / 2;
   const [showSheet, setShowSheet] = useState(false);
+  const pickRef = useRef(null);
+  const onPick = useCallback((i) => pickRef.current?.(i), []);
+  pickRef.current = (i) => { goTo(i); setShowSheet(false); };
   const [timerOn] = useState(() => readShowTimer()); // chosen on the start screen; if off, the timer stays hidden for the whole exam
   const [showTimer, setShowTimer] = useState(timerOn);
   const [online, setOnline] = useState(true);
@@ -604,7 +675,7 @@ function Exam({ initial, onFinished }) {
             </button>
               </>
             )}
-            <Dock />
+            <Dock full />
           </div>
         </div>
         <div className="exam-progress-row">
@@ -663,24 +734,7 @@ function Exam({ initial, onFinished }) {
             <li><span className="dot done" /> Answered</li>
             <li><span className="dot todo" /> Not answered</li>
           </ul>
-          <div className="bubbles">
-            {questions.map((item, i) => {
-              const isDone = answered[item.id] !== undefined;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  className={'bubble ' + (isDone ? 'done' : 'todo') + (i === current ? ' current' : '')}
-                  disabled={timed || isDone || over}
-                  onClick={() => { goTo(i); setShowSheet(false); }}
-                  aria-label={`Question ${i + 1}, ${isDone ? 'answered' : 'not answered'}`}
-                  aria-current={i === current ? 'step' : undefined}
-                >
-                  {num(i + 1, bnExam ? 'ক' : 'a')}
-                </button>
-              );
-            })}
-          </div>
+          <Palette questions={questions} answered={answered} current={current} locked={timed || over} bnExam={bnExam} num={num} onPick={onPick} />
           <div className="sheet-foot">
             <p className="marking">{markingText(initial.markCorrect, initial.markNegative).join(' ')}</p>
             <button className="btn solid" onClick={() => { setShowSheet(false); setConfirming(true); }} disabled={over}>

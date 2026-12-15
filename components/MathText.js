@@ -1,5 +1,6 @@
 'use client';
 
+import { memo, useMemo } from 'react';
 import katex from 'katex';
 
 // Splits text into plain parts and math parts.
@@ -16,9 +17,11 @@ function render(tex, display) {
   }
 }
 
-export default function MathText({ text = '' }) {
-  const parts = String(text ?? '').split(MATH);
-  const bn = /[\u0980-\u09FF]/.test(String(text ?? ''));
+function MathText({ text = '' }) {
+  const { parts, bn } = useMemo(() => ({
+    parts: String(text ?? '').split(MATH),
+    bn: /[\u0980-\u09FF]/.test(String(text ?? '')),
+  }), [text]);
   return (
     <span className={bn ? 'bn-text' : undefined}>
       {parts.map((part, i) => {
@@ -35,3 +38,5 @@ export default function MathText({ text = '' }) {
     </span>
   );
 }
+
+export default memo(MathText);

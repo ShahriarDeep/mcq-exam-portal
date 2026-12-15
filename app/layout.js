@@ -1,17 +1,12 @@
-import '@fontsource-variable/inter';
-import '@fontsource-variable/plus-jakarta-sans';
-import '@fontsource-variable/fraunces';
-import '@fontsource-variable/fraunces/wght-italic.css';
-import '@fontsource-variable/lexend';
+import '@fontsource-variable/bricolage-grotesque';
+import '@fontsource/instrument-serif/400.css';
+import '@fontsource/instrument-serif/400-italic.css';
+import '@fontsource-variable/noto-sans-bengali';
 import '@fontsource-variable/jetbrains-mono';
-import '@fontsource/hind-siliguri/400.css';
-import '@fontsource/hind-siliguri/500.css';
-import '@fontsource/hind-siliguri/600.css';
-import '@fontsource/hind-siliguri/700.css';
 import 'katex/dist/katex.min.css';
+import './tailwind.css';
 import './globals.css';
 import { NumberingProvider } from '@/components/NumberingProvider';
-import Effects from '@/components/Effects';
 
 export const metadata = {
   title: 'MCQ Exam Portal',
@@ -22,8 +17,8 @@ export const viewport = {
   width: 'device-width',
   initialScale: 1,
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#f5f6fb' },
-    { media: '(prefers-color-scheme: dark)', color: '#0b0f1f' },
+    { media: '(prefers-color-scheme: light)', color: '#f3f7fb' },
+    { media: '(prefers-color-scheme: dark)', color: '#070e1c' },
   ],
 };
 
@@ -38,7 +33,6 @@ export default function RootLayout({ children }) {
       </head>
       <body>
         <NumberingProvider>{children}</NumberingProvider>
-        <Effects />
       </body>
     </html>
   );
