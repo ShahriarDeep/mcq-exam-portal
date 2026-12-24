@@ -13,13 +13,25 @@ export default function Icon() {
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          background: '#1b4d3e',
-          borderRadius: '112px',
+          background: '#0c0d10',
+          borderRadius: '96px',
         }}
       >
-        <svg width="260" height="260" viewBox="0 0 24 24" fill="none" stroke="#f8f7f4" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M5 12.5l4.5 4.5L19 7.5" />
-        </svg>
+        <div
+          style={{
+            width: '340px',
+            height: '340px',
+            borderRadius: '64px',
+            background: '#2563eb',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <svg width="210" height="210" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M5 12.5l4.5 4.5L19 7.5" />
+          </svg>
+        </div>
       </div>
     ),
     size

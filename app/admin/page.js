@@ -52,7 +52,7 @@ export default function AdminPage() {
     <>
       <header className="site-header">
         <div className="site-header-inner">
-          <div className="brand">MCQ<span className="hide-sm"> Exam</span> Portal <span className="brand-tag hide-sm">Admin</span></div>
+          <div className="brand">MCQ<span className="hide-sm"> Exam</span> Portal <span className="brand-tag hide-sm">Studio</span></div>
           <div className="header-actions">
             <Dock />
             <Link href="/" className="header-link hide-sm">Student view</Link>
@@ -60,13 +60,35 @@ export default function AdminPage() {
           </div>
         </div>
       </header>
-      <main className="page wide">
-        {openId ? (
-          <ExamEditor key={openId} id={openId} onBack={() => selectExam(null)} onAuthLost={onAuthLost} />
-        ) : (
-          <Dashboard onOpen={selectExam} onAuthLost={onAuthLost} />
-        )}
-      </main>
+      <div className="admin-shell">
+        <aside className="admin-rail" aria-label="Admin navigation">
+          <button
+            type="button"
+            className={'rail-link' + (!openId ? ' active' : '')}
+            onClick={() => selectExam(null)}
+          >
+            <span>☰</span> All exams
+          </button>
+          {openId && (
+            <button type="button" className="rail-link active">
+              <span>✎</span> Exam editor #{openId}
+            </button>
+          )}
+          <Link href="/" className="rail-link">
+            <span>↗</span> Student portal
+          </Link>
+          <button type="button" className="rail-link" onClick={logout} style={{ marginTop: 'auto' }}>
+            <span>→</span> Sign out
+          </button>
+        </aside>
+        <main className="page wide" style={{ width: '100%' }}>
+          {openId ? (
+            <ExamEditor key={openId} id={openId} onBack={() => selectExam(null)} onAuthLost={onAuthLost} />
+          ) : (
+            <Dashboard onOpen={selectExam} onAuthLost={onAuthLost} />
+          )}
+        </main>
+      </div>
     </>
   );
 }
@@ -100,25 +122,34 @@ function Login({ onDone }) {
           <div className="header-actions"><Dock /><Link href="/" className="header-link hide-sm">Student view</Link></div>
         </div>
       </header>
-      <main className="login-wrap">
-        <form className="login-card" onSubmit={submit}>
-          <span className="login-logo" aria-hidden="true">✓</span>
-          <h1>Welcome back</h1>
-          <p className="muted">Log in to manage exams, questions and results.</p>
-          <div className="field">
-            <label htmlFor="u">Username</label>
-            <input id="u" className="input" value={username} autoComplete="username" onChange={(e) => setUsername(e.target.value)} />
-          </div>
-          <div className="field">
-            <label htmlFor="p">Password</label>
-            <input id="p" type="password" className="input" value={password} autoComplete="current-password" onChange={(e) => setPassword(e.target.value)} />
-          </div>
-          <button className="btn primary" style={{ width: '100%' }} type="submit" disabled={busy || !password}>
-            {busy ? 'Checking…' : 'Log in'}
-          </button>
-          {error && <p className="notice" role="alert">{error}</p>}
-        </form>
-      </main>
+      <div className="login-split">
+        <aside className="login-aside hide-sm">
+          <p className="eyebrow-sm">Instructor Studio</p>
+          <h2>Create, proctor, and grade in one workspace.</h2>
+          <p>
+            Import CSV or Bengali TXT papers, set negative marking and per-question timers, monitor integrity logs, and export Unicode PDF reports.
+          </p>
+        </aside>
+        <main className="login-wrap">
+          <form className="login-card" onSubmit={submit}>
+            <span className="login-logo" aria-hidden="true">✓</span>
+            <h1>Sign in</h1>
+            <p className="muted">Enter your instructor credentials to continue.</p>
+            <div className="field">
+              <label htmlFor="u">Username</label>
+              <input id="u" className="input" value={username} autoComplete="username" onChange={(e) => setUsername(e.target.value)} />
+            </div>
+            <div className="field">
+              <label htmlFor="p">Password</label>
+              <input id="p" type="password" className="input" value={password} autoComplete="current-password" onChange={(e) => setPassword(e.target.value)} />
+            </div>
+            <button className="btn primary" style={{ width: '100%' }} type="submit" disabled={busy || !password}>
+              {busy ? 'Checking…' : 'Sign in →'}
+            </button>
+            {error && <p className="notice" role="alert">{error}</p>}
+          </form>
+        </main>
+      </div>
     </>
   );
 }

@@ -279,11 +279,11 @@ function StartExam({ exam, onBack, onStart }) {
   for (const t of String(exam.custom_instructions || '').split('\n')) if (t.trim()) lines.push(t.trim());
 
   return (
-    <main className="page">
+    <main className="page wide">
       <button className="back-btn" onClick={onBack}>← All exams</button>
-      <section className="editor-hero start-hero">
-        <div className="editor-hero-main">
-          <p className="eyebrow-sm" style={{ color: 'rgba(248, 247, 244, 0.72)' }}>Ready to begin</p>
+      <div className="briefing-grid">
+        <section className="briefing-panel">
+          <p className="eyebrow-sm" style={{ color: 'var(--accent)' }}>Exam Briefing</p>
           <h1 className="page-title">{exam.title}</h1>
           {exam.description && <p className="muted">{exam.description}</p>}
           <div className="facts" style={{ marginTop: 16 }}>
@@ -293,110 +293,111 @@ function StartExam({ exam, onBack, onStart }) {
             <span className="fact">{fmtNum(exam.question_count * exam.marks_correct)} marks</span>
             {exam.pass_percent > 0 && <span className="fact">Pass {fmtNum(exam.pass_percent)}%</span>}
           </div>
-        </div>
-      </section>
+          {lines.length > 0 && (
+            <ul className="rules">{lines.map((line, k) => <li key={k}>{line}</li>)}</ul>
+          )}
+        </section>
 
-      {lines.length > 0 && (
-        <ul className="rules">{lines.map((line, k) => <li key={k}>{line}</li>)}</ul>
-      )}
-
-      <form className="card" onSubmit={submit}>
-        <div className="field">
-          <label htmlFor="student-name">Your name</label>
-          <input
-            id="student-name"
-            className="input"
-            value={name}
-            maxLength={80}
-            required
-            autoComplete="name"
-            placeholder="Enter your full name"
-            onChange={(e) => setName(e.target.value)}
-          />
-        </div>
-        {exam.ref_mode !== 'hidden' && (
+        <form className="card" onSubmit={submit}>
+          <p className="eyebrow-sm">Candidate Details</p>
+          <h2 className="card-title" style={{ marginBottom: 18 }}>Register &amp; begin</h2>
           <div className="field">
-            <label htmlFor="student-ref">
-              Roll number or ID {exam.ref_mode === 'required' ? '(required)' : '(optional)'}
-            </label>
+            <label htmlFor="student-name">Your name</label>
             <input
-              id="student-ref"
+              id="student-name"
               className="input"
-              required={exam.ref_mode === 'required'}
-              value={ref}
-              maxLength={40}
-              onChange={(e) => setRef(e.target.value)}
+              value={name}
+              maxLength={80}
+              required
+              autoComplete="name"
+              placeholder="Enter your full name"
+              onChange={(e) => setName(e.target.value)}
             />
           </div>
-        )}
-        {(exam.registration_fields || []).map((f) => {
-          const domId = `reg-${f.id}`;
-          const props = {
-            id: domId,
-            className: 'input',
-            required: f.required,
-            value: registration[f.id] || '',
-            onChange: (e) => setRegistration((prev) => ({ ...prev, [f.id]: e.target.value })),
-          };
-          return (
-            <div className="field" key={f.id}>
-              <label htmlFor={domId}>
-                {f.label}
-                {f.required ? ' (required)' : ' (optional)'}
+          {exam.ref_mode !== 'hidden' && (
+            <div className="field">
+              <label htmlFor="student-ref">
+                Roll number or ID {exam.ref_mode === 'required' ? '(required)' : '(optional)'}
               </label>
-              {f.type === 'select' ? (
-                <select {...props}>
-                  <option value="">Choose…</option>
-                  {f.options.map((o, i) => <option key={i}>{o}</option>)}
-                </select>
-              ) : f.type === 'textarea' ? (
-                <textarea {...props} maxLength={500} />
-              ) : (
-                <input {...props} type={f.type} maxLength={500} />
-              )}
+              <input
+                id="student-ref"
+                className="input"
+                required={exam.ref_mode === 'required'}
+                value={ref}
+                maxLength={40}
+                onChange={(e) => setRef(e.target.value)}
+              />
             </div>
-          );
-        })}
-        {exam.needs_code && (
-          <div className="field">
-            <label htmlFor="exam-access-code">Access code</label>
-            <input
-              id="exam-access-code"
-              className="input mono"
-              value={code}
-              maxLength={40}
-              autoComplete="off"
-              onChange={(e) => setCode(e.target.value)}
-            />
-            <span className="help">Your examiner will give you this code.</span>
-          </div>
-        )}
-        {exam.total_timer && (
+          )}
+          {(exam.registration_fields || []).map((f) => {
+            const domId = `reg-${f.id}`;
+            const props = {
+              id: domId,
+              className: 'input',
+              required: f.required,
+              value: registration[f.id] || '',
+              onChange: (e) => setRegistration((prev) => ({ ...prev, [f.id]: e.target.value })),
+            };
+            return (
+              <div className="field" key={f.id}>
+                <label htmlFor={domId}>
+                  {f.label}
+                  {f.required ? ' (required)' : ' (optional)'}
+                </label>
+                {f.type === 'select' ? (
+                  <select {...props}>
+                    <option value="">Choose…</option>
+                    {f.options.map((o, i) => <option key={i}>{o}</option>)}
+                  </select>
+                ) : f.type === 'textarea' ? (
+                  <textarea {...props} maxLength={500} />
+                ) : (
+                  <input {...props} type={f.type} maxLength={500} />
+                )}
+              </div>
+            );
+          })}
+          {exam.needs_code && (
+            <div className="field">
+              <label htmlFor="exam-access-code">Access code</label>
+              <input
+                id="exam-access-code"
+                className="input mono"
+                value={code}
+                maxLength={40}
+                autoComplete="off"
+                onChange={(e) => setCode(e.target.value)}
+              />
+              <span className="help">Your examiner will give you this code.</span>
+            </div>
+          )}
+          {exam.total_timer && (
+            <label className="switch">
+              <span>
+                <b>Show the countdown timer</b>
+                <small>Choose now. If turned off, the timer stays hidden for the whole exam.</small>
+              </span>
+              <input type="checkbox" checked={showTimer} onChange={(e) => setShowTimer(e.target.checked)} />
+            </label>
+          )}
           <label className="switch">
             <span>
-              <b>Show the countdown timer</b>
-              <small>Choose now. If turned off, the timer stays hidden for the whole exam.</small>
+              <b>Show answered count</b>
+              <small>For example 12/30. Choose now to keep it visible or hidden during the exam.</small>
             </span>
-            <input type="checkbox" checked={showTimer} onChange={(e) => setShowTimer(e.target.checked)} />
+            <input type="checkbox" checked={showCount} onChange={(e) => setShowCount(e.target.checked)} />
           </label>
-        )}
-        <label className="switch">
-          <span>
-            <b>Show answered count</b>
-            <small>For example 12/30. Choose now to keep it visible or hidden during the exam.</small>
-          </span>
-          <input type="checkbox" checked={showCount} onChange={(e) => setShowCount(e.target.checked)} />
-        </label>
-        <button
-          className="btn primary"
-          style={{ width: '100%', padding: '13px 20px' }}
-          type="submit"
-          disabled={busy || !name.trim() || (exam.needs_code && !code.trim())}
-        >
-          {busy ? 'Starting…' : 'Start exam →'}
-        </button>
-        {error && <p className="notice" role="alert">{error}</p>}
-      </form>
+          <button
+            className="btn primary"
+            style={{ width: '100%', padding: '12px 20px' }}
+            type="submit"
+            disabled={busy || !name.trim() || (exam.needs_code && !code.trim())}
+          >
+            {busy ? 'Starting…' : 'Start exam →'}
+          </button>
+          {error && <p className="notice" role="alert">{error}</p>}
+        </form>
+      </div>
     </main>
   );
 }
@@ -710,6 +711,23 @@ function Exam({ initial, onFinished }) {
     return () => { window.removeEventListener('online', up); window.removeEventListener('offline', down); };
   }, []);
 
+  // Keyboard shortcuts: 1-6 picks an option, Enter advances.
+  useEffect(() => {
+    const onShortcut = (e) => {
+      if (confirming || blockedByOverlay || warn || showSheet || over || saving || !q) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const numKey = Number(e.key);
+      if (Number.isInteger(numKey) && numKey >= 1 && numKey <= q.options.length) {
+        setSelected(q.options[numKey - 1].i);
+      } else if (e.key === 'Enter' && e.target?.tagName !== 'BUTTON') {
+        e.preventDefault();
+        nextRef.current?.();
+      }
+    };
+    window.addEventListener('keydown', onShortcut);
+    return () => window.removeEventListener('keydown', onShortcut);
+  }, [confirming, blockedByOverlay, warn, showSheet, over, saving, q]);
+
   return (
     <div className={'exam-root' + (proctor.detect ? ' no-select' : '')}>
       {watermark && <div className="watermark" style={{ backgroundImage: watermark }} aria-hidden="true" />}
@@ -816,7 +834,7 @@ function Exam({ initial, onFinished }) {
         <section className={'sheet' + (showSheet ? ' open' : '')} aria-label="Question list">
           <div className="sheet-head">
             <div>
-              <h2>Answer sheet</h2>
+              <h2>Question Rail</h2>
               {countOn && <p className="counts">{answeredCount} answered · {open} left</p>}
             </div>
             <button type="button" className="sheet-close" onClick={() => setShowSheet(false)} aria-label="Close">✕</button>
@@ -851,8 +869,12 @@ function Exam({ initial, onFinished }) {
         <div className="action-bar">
           <div className="action-bar-inner">
             <button type="button" className="btn ghost palette-btn" onClick={() => setShowSheet(true)}>
-              ☰ {countOn ? `${answeredCount}/${total}` : 'Sheet'}
+              ☰ {countOn ? `${answeredCount}/${total}` : 'Questions'}
             </button>
+            <span className="kbd-hint">
+              <span className="kbd">1–{q.options.length}</span> select
+              <span className="kbd">Enter</span> {selected === null ? 'skip' : 'save'}
+            </span>
             <button className="btn primary grow" onClick={onNext} disabled={saving || over}>
               {saving ? 'Saving…' : selected === null ? 'Skip →' : 'Save & next →'}
             </button>

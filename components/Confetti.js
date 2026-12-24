@@ -2,9 +2,8 @@
 
 import { useEffect, useState } from 'react';
 
-const COLORS = ['#1b4d3e', '#2e735c', '#4fa88b', '#c26d27', '#e0914c', '#1b6e4a'];
+const COLORS = ['#2563eb', '#3b82f6', '#059669', '#d97706', '#0c0d10', '#0284c7'];
 
-// A short burst of confetti for a passing result. Skipped when motion is reduced.
 export default function Confetti({ count = 44 }) {
   const [pieces, setPieces] = useState([]);
 
@@ -14,7 +13,7 @@ export default function Confetti({ count = 44 }) {
       id: i,
       left: Math.random() * 100,
       delay: Math.random() * 0.55,
-      dur: 2.3 + Math.random() * 1.7,
+      dur: 2.2 + Math.random() * 1.6,
       size: 6 + Math.random() * 6,
       rot: Math.random() * 360,
       drift: (Math.random() - 0.5) * 150,

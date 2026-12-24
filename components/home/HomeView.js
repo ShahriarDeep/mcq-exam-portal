@@ -1,7 +1,5 @@
 'use client';
 
-// The home page. Loaded only when it is shown, so students in an active exam
-// never download landing page animation code.
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
@@ -53,38 +51,39 @@ export default function HomeView({ exams, onPick, onLookup, error, windowState, 
 
   return (
     <main className="home overflow-x-clip">
-      <section className="border-b border-line">
-        <div className="mx-auto grid max-w-6xl items-center gap-12 px-5 pb-16 pt-12 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:gap-14 lg:pb-24 lg:pt-20">
+      <section className="border-b border-line bg-surface">
+        <div className="mx-auto grid max-w-[1240px] items-center gap-12 px-6 pb-16 pt-12 lg:grid-cols-[minmax(0,1.12fr)_minmax(0,0.88fr)] lg:gap-14 lg:pb-24 lg:pt-20">
           <div>
             <motion.p
-              initial={{ opacity: 0, y: 10 }}
+              initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.35 }}
+              transition={{ duration: 0.3 }}
               className="mb-4 font-mono text-xs font-bold uppercase tracking-[0.14em] text-accent"
             >
-              Online Assessments &middot; অনলাইন পরীক্ষা
+              Assessment Studio &middot; অনলাইন পরীক্ষা
             </motion.p>
             <motion.h1
-              initial={{ opacity: 0, y: 16 }}
+              initial={{ opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.45, delay: 0.04 }}
-              className="max-w-2xl font-display text-[clamp(2.45rem,6.5vw,4.5rem)] font-bold leading-[1.03] tracking-[-0.03em]"
+              transition={{ duration: 0.4, delay: 0.04 }}
+              className="max-w-2xl font-display text-[clamp(2.4rem,6vw,4.35rem)] font-bold leading-[1.03] tracking-[-0.035em]"
             >
-              Take your <RotatingWord /> with clarity.
+              Take your <RotatingWord /> without noise.
             </motion.h1>
             <motion.p
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
-              transition={{ delay: 0.14 }}
+              transition={{ delay: 0.12 }}
               className="mt-5 max-w-xl text-base leading-relaxed text-muted sm:text-lg"
             >
-              A calm, distraction-free exam paper built for English and Bengali. Enter the code your instructor shared to begin right away.
+              Built for precision English &amp; Bengali testing. Enter your exam code below to open your paper — no account signup needed.
             </motion.p>
+
             <motion.form
               onSubmit={submit}
-              initial={{ opacity: 0, y: 12 }}
+              initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.2 }}
+              transition={{ delay: 0.18 }}
               className="code-form mt-8"
             >
               <input
@@ -92,7 +91,7 @@ export default function HomeView({ exams, onPick, onLookup, error, windowState, 
                 value={code}
                 maxLength={40}
                 aria-label="Exam code"
-                placeholder="ENTER CODE"
+                placeholder="EXAM CODE"
                 autoCapitalize="characters"
                 autoComplete="off"
                 autoCorrect="off"
@@ -103,21 +102,33 @@ export default function HomeView({ exams, onPick, onLookup, error, windowState, 
                 }}
               />
               <button className="btn primary" type="submit" disabled={busy || !code.trim()}>
-                {busy ? 'Checking…' : 'Start exam →'}
+                {busy ? 'Checking…' : 'Open paper →'}
               </button>
             </motion.form>
             {(message || error) && (
-              <p className="notice" role="alert" style={{ maxWidth: 520 }}>
+              <p className="notice" role="alert" style={{ maxWidth: 500 }}>
                 {message || error}
               </p>
             )}
+
+            <div className="mt-8 flex flex-wrap gap-8 border-t border-line pt-6">
+              <div>
+                <p className="font-mono text-xs font-bold uppercase tracking-[0.08em] text-muted">Scripts</p>
+                <p className="mt-1 font-display text-sm font-bold text-ink">English + বাংলা + LaTeX</p>
+              </div>
+              <div>
+                <p className="font-mono text-xs font-bold uppercase tracking-[0.08em] text-muted">Grading</p>
+                <p className="mt-1 font-display text-sm font-bold text-ink">Instant score + Unicode PDF</p>
+              </div>
+            </div>
+
             <QuoteCard />
           </div>
 
           <motion.div
-            initial={{ opacity: 0, y: 18 }}
+            initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, delay: 0.16 }}
+            transition={{ duration: 0.45, delay: 0.14 }}
             className="w-full"
           >
             <SpecimenCard />
@@ -128,12 +139,12 @@ export default function HomeView({ exams, onPick, onLookup, error, windowState, 
       <Marquee />
 
       {exams.length > 0 && (
-        <section className="mx-auto w-full max-w-6xl px-5 pt-16">
+        <section className="mx-auto w-full max-w-[1240px] px-6 pt-16">
           <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
             <div>
-              <p className="eyebrow-sm">Public catalogue</p>
-              <h2 className="font-display text-2xl font-bold tracking-[-0.02em] sm:text-3xl">
-                Open to everyone
+              <p className="eyebrow-sm">Public directory</p>
+              <h2 className="font-display text-2xl font-bold tracking-[-0.025em] sm:text-3xl">
+                Open exams
               </h2>
             </div>
             <span className="font-mono text-xs font-semibold text-muted">
@@ -147,7 +158,7 @@ export default function HomeView({ exams, onPick, onLookup, error, windowState, 
                 type="search"
                 className="input"
                 aria-label="Search open exams"
-                placeholder="Search exams by title or topic…"
+                placeholder="Filter by title or subject…"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
               />
@@ -215,32 +226,32 @@ export default function HomeView({ exams, onPick, onLookup, error, windowState, 
         </section>
       )}
 
-      <Section eyebrow="How it works" title="Three simple steps.">
+      <Section eyebrow="Workflow" title="Three steps from code to PDF.">
         <Steps />
       </Section>
-      <Section eyebrow="Built for focus" title="Everything an exam needs, nothing in the way.">
+      <Section eyebrow="Capabilities" title="Engineered for serious assessments.">
         <Features />
       </Section>
-      <Section eyebrow="Before you begin" title="A quick checklist.">
+      <Section eyebrow="Checklist" title="Before you press Start.">
         <Tips />
       </Section>
-      <Section eyebrow="Good to know" title="Frequently asked.">
+      <Section eyebrow="FAQ" title="Common questions.">
         <Faq />
       </Section>
 
-      <footer className="border-t border-line bg-ink text-bg">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-10">
+      <footer className="border-t border-line bg-[var(--panel-dark)] text-[var(--panel-dark-ink)]">
+        <div className="mx-auto flex max-w-[1240px] flex-wrap items-center justify-between gap-4 px-6 py-10">
           <div>
             <p className="font-display text-lg font-bold tracking-[-0.02em]">MCQ Exam Portal</p>
-            <p className="mt-1 text-sm opacity-75">
-              Calm, fair, and reliable online exams. পরীক্ষা হোক নির্ভার।
+            <p className="mt-1 text-sm text-[var(--panel-dark-muted)]">
+              Fast, fair, bilingual online exams. পরীক্ষা হোক নির্ভার।
             </p>
           </div>
           <Link
             href="/admin"
-            className="rounded-lg border border-bg/30 px-4 py-2 font-display text-sm font-semibold text-bg no-underline transition-colors hover:bg-bg hover:text-ink"
+            className="rounded-md border border-[var(--panel-dark-line)] bg-[var(--panel-dark-2)] px-4 py-2 font-display text-sm font-semibold text-[var(--panel-dark-ink)] no-underline transition-colors hover:border-accent"
           >
-            Instructor sign in
+            Instructor console →
           </Link>
         </div>
       </footer>
