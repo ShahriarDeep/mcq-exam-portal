@@ -1,7 +1,7 @@
 import { guard } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { fail, json, route, toId } from '@/lib/http';
-import { finalizeAttempt, getExam, passFlag, percentOf } from '@/lib/portal';
+import { finalizeExpiredForExam, getExam, passFlag, percentOf } from '@/lib/portal';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,11 +16,7 @@ export const GET = route(async (request, { params }) => {
   if (!exam) return fail('Exam not found.', 404);
 
   // Students who closed the tab: lock and mark any attempt whose time is up.
-  const nowIso = new Date().toISOString();
-  const expired = await sql`
-    SELECT * FROM attempts
-    WHERE exam_id = ${id} AND finished_at IS NULL AND ends_at <= ${nowIso}::timestamptz`;
-  for (const a of expired) await finalizeAttempt(sql, a, 'time');
+  await finalizeExpiredForExam(sql, id);
 
   const rows = await sql`
     SELECT id, student_name, student_ref, registration_data, started_at, finished_at, score, correct, wrong, unanswered,

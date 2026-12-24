@@ -18,11 +18,16 @@ export const POST = route(async (request) => {
   const body = await readJson(request);
   const qid = toId(body.qid);
   const skip = body.choice === null;
-  const choice = Number(body.choice);
-  if (!qid || !Number.isInteger(choice) || choice < 0) return fail('Bad request.', 400);
+  if (!qid) return fail('Bad request.', 400);
+
+  let choice = 0;
+  if (!skip) {
+    choice = Number(body.choice);
+    if (!Number.isInteger(choice) || choice < 0) return fail('Bad request.', 400);
+  }
 
   const q = await sql`SELECT options FROM questions WHERE id = ${qid} AND exam_id = ${attempt.exam_id}`;
-  if (!q[0] || choice >= q[0].options.length) return fail('Bad request.', 400);
+  if (!q[0] || (!skip && choice >= q[0].options.length)) return fail('Bad request.', 400);
 
   if (attempt.question_seconds > 0) {
     await sql`UPDATE attempts SET answers = CASE WHEN ${skip} THEN answers ELSE answers || jsonb_build_object(${String(qid)}::text, ${choice}::int) END, question_cursor = question_cursor + 1, question_deadline = clock_timestamp() + question_seconds * interval '1 second' WHERE id = ${attemptId} AND finished_at IS NULL AND (ends_at IS NULL OR ends_at > clock_timestamp()) AND question_deadline > clock_timestamp() AND (question_order ->> question_cursor)::int = ${qid}`;

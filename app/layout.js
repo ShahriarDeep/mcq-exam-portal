@@ -9,21 +9,21 @@ import './globals.css';
 import { NumberingProvider } from '@/components/NumberingProvider';
 
 export const metadata = {
-  title: 'MCQ Exam Portal',
-  description: 'Timed multiple-choice exams',
+  title: 'MCQ Exam Portal — Focused Online Assessments',
+  description: 'Timed English & Bengali multiple-choice exams with instant grading, math typesetting, PDF reports, and integrity controls.',
 };
 
 export const viewport = {
   width: 'device-width',
   initialScale: 1,
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#f3f7fb' },
-    { media: '(prefers-color-scheme: dark)', color: '#070e1c' },
+    { media: '(prefers-color-scheme: light)', color: '#f8f7f4' },
+    { media: '(prefers-color-scheme: dark)', color: '#0f1110' },
   ],
 };
 
-// Runs before first paint: uses the saved theme, or the device setting.
-const themeScript = `try{var t=localStorage.getItem('theme');if(!t){t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}document.documentElement.dataset.theme=t;var z=localStorage.getItem('zoom');if(z)document.documentElement.style.setProperty('--zoom',z)}catch(e){}`;
+// Runs before first paint: applies saved theme and safely clamps saved zoom factor.
+const themeScript = `try{var t=localStorage.getItem('theme');if(t!=='dark'&&t!=='light'){t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}document.documentElement.dataset.theme=t;var z=parseFloat(localStorage.getItem('zoom'));if(isFinite(z)&&z>=0.85&&z<=1.5)document.documentElement.style.setProperty('--zoom',String(z))}catch(e){}`;
 
 export default function RootLayout({ children }) {
   return (

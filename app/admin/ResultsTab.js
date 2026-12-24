@@ -91,7 +91,31 @@ export default function ResultsTab({ exam, call, onChanged }) {
     link.href = url;
     link.download = `${exam.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'exam'}-results.csv`;
     link.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  async function downloadPdf(endpoint, fallbackName) {
+    setError('');
+    try {
+      const res = await fetch(endpoint, { cache: 'no-store' });
+      if (res.status === 401) {
+        setError('Your session expired. Please log in again.');
+        await call('/api/admin/me').catch(() => {});
+        return;
+      }
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        throw new Error(body?.error || 'Could not download PDF.');
+      }
+      const url = URL.createObjectURL(await res.blob());
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fallbackName;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (e) {
+      setError(e.message);
+    }
   }
 
   if (!data) {
@@ -125,7 +149,7 @@ export default function ResultsTab({ exam, call, onChanged }) {
               </p>
             </div>
             <div style={{ display: 'flex', gap: 8 }}>
-              <a className="btn ghost small" href={`/api/admin/attempts/${sheet.id}/pdf`}>Download PDF</a>
+              <button type="button" className="btn ghost small" onClick={() => downloadPdf(`/api/admin/attempts/${sheet.id}/pdf`, `result-${sheet.id}.pdf`)}>Download PDF</button>
               <button className="btn ghost small" onClick={() => setSheet(null)}>Close</button>
             </div>
           </div>
@@ -180,15 +204,15 @@ export default function ResultsTab({ exam, call, onChanged }) {
 
       <div className="section-head" style={{ marginTop: 8 }}>
         <h2>Answer sheets ({rows.length} of {data.attempts.length})</h2>
-        <input className="input" type="search" aria-label="Search submissions" placeholder="Search submission ID, name, roll or registration…" value={query} onChange={e=>setQuery(e.target.value)}/>
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+        <input className="input" style={{ maxWidth: 340 }} type="search" aria-label="Search submissions" placeholder="Search ID, name, roll or registration…" value={query} onChange={e=>setQuery(e.target.value)}/>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <select className="input" style={{ width: 'auto' }} value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort">
             <option value="latest">Latest first</option>
             <option value="score">Highest score first</option>
           </select>
           <button className="btn ghost small" onClick={load}>Refresh</button>
           <button className="btn ghost small" onClick={exportCsv} disabled={!data.attempts.length}>Download CSV</button>
-          <a className="btn primary small" href={`/api/admin/exams/${exam.id}/report`}>Download PDF report</a>
+          <button type="button" className="btn primary small" onClick={() => downloadPdf(`/api/admin/exams/${exam.id}/report`, `${exam.title}-results-report.pdf`)}>Download PDF report</button>
         </div>
       </div>
 
@@ -214,7 +238,7 @@ export default function ResultsTab({ exam, call, onChanged }) {
               {rows.map((a) => (
                 <tr key={a.id}>
                   <td data-label="Name"><strong>{a.name}</strong></td>
-                  <td data-label="Roll / ID">{a.ref}</td><td data-label="Submission" style={{overflowWrap:'anywhere'}}>{a.id}</td>
+                  <td data-label="Roll / ID">{a.ref}</td><td data-label="Submission" className="mono" style={{fontSize:'0.78rem', overflowWrap:'anywhere'}}>{a.id}</td>
                   <td className="num" data-label="Score">
                     {a.score === null ? '-' : `${fmtNum(a.score)} / ${fmtNum(a.totalMarks)}`}
                   </td>
@@ -226,7 +250,7 @@ export default function ResultsTab({ exam, call, onChanged }) {
                   <td>
                     <div className="actions">
                       <button className="btn ghost small" onClick={() => view(a.id)}>Answer sheet</button>
-                      <a className="btn ghost small" href={`/api/admin/attempts/${a.id}/pdf`}>PDF</a>
+                      <button type="button" className="btn ghost small" onClick={() => downloadPdf(`/api/admin/attempts/${a.id}/pdf`, `result-${a.id}.pdf`)}>PDF</button>
                       <button className="btn danger small" onClick={() => remove(a)}>Delete</button>
                     </div>
                   </td>

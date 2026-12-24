@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import { db } from '@/lib/db';
 import { fail, json, readJson, route, toId } from '@/lib/http';
 import { rngFrom, shuffled } from '@/lib/shuffle';
@@ -6,6 +6,12 @@ import { buildState, getExam, getQuestions } from '@/lib/portal';
 import { getAttemptId, setAttemptId } from '@/lib/student';
 
 export const dynamic = 'force-dynamic';
+
+function sameText(a, b) {
+  const ha = createHash('sha256').update(String(a)).digest();
+  const hb = createHash('sha256').update(String(b)).digest();
+  return timingSafeEqual(ha, hb);
+}
 
 export const POST = route(async (request) => {
   const sql = await db();
@@ -49,22 +55,12 @@ export const POST = route(async (request) => {
   if (exam.closes_at && now >= new Date(exam.closes_at).getTime()) {
     return fail('This exam has closed.', 403);
   }
-  if (exam.access_code && code !== exam.access_code.toLowerCase()) {
+  if (exam.access_code && !sameText(code, exam.access_code.toLowerCase())) {
     return fail('Wrong access code.', 403);
   }
 
-  const [{ n }] = await sql`SELECT count(*)::int AS n FROM questions WHERE exam_id = ${examId}`;
-  if (!n) return fail('This exam has no questions yet.');
-
-  if (!exam.allow_retake) {
-    const prior = await sql`
-      SELECT 1 FROM attempts
-      WHERE exam_id = ${examId}
-        AND lower(student_name) = lower(${name})
-        AND lower(student_ref) = lower(${ref})
-      LIMIT 1`;
-    if (prior.length) return fail('You have already taken this exam.', 409);
-  }
+  const questions = await getQuestions(sql, examId);
+  if (!questions.length) return fail('This exam has no questions yet.');
 
   // Time limit, but never later than the closing time.
   let endsMs = exam.total_timer ? now + exam.duration_min * 60 * 1000 : Infinity;
@@ -74,15 +70,37 @@ export const POST = route(async (request) => {
   const startedAt = new Date(now).toISOString();
   const endsAt = Number.isFinite(endsMs) ? new Date(endsMs).toISOString() : null;
 
-  const questions = await getQuestions(sql, examId);
-  const rng = rngFrom(id);
-  if (exam.shuffle_options) questions.forEach(q => shuffled(q.options, rng));
-  const order = (exam.shuffle_questions ? shuffled(questions, rng) : questions).map(q => q.id);
+  const order = (exam.shuffle_questions ? shuffled(questions, rngFrom(id)) : questions).map((q) => q.id);
   const seconds = exam.question_seconds || 0;
-  await sql`
-    INSERT INTO attempts (id, exam_id, student_name, student_ref, started_at, ends_at, mark_correct, mark_negative, question_seconds, question_order, question_deadline, registration_data)
-    VALUES (${id}, ${examId}, ${name}, ${ref}, ${startedAt}::timestamptz, ${endsAt}::timestamptz,
-            ${exam.marks_correct}::float8, ${exam.marks_negative}::float8, ${seconds}, ${JSON.stringify(order)}::jsonb, ${seconds ? new Date(now + seconds * 1000).toISOString() : null}::timestamptz, ${JSON.stringify(registration)}::jsonb)`;
+  const deadlineIso = seconds ? new Date(now + seconds * 1000).toISOString() : null;
+
+  if (!exam.allow_retake) {
+    // Atomic check-and-insert serialized per (exam, student name, student ref).
+    const lockKey = createHash('sha256')
+      .update(`${examId}\0${name.toLowerCase()}\0${ref.toLowerCase()}`)
+      .digest()
+      .readInt32BE(0);
+    const [, inserted] = await sql.transaction([
+      sql`SELECT pg_advisory_xact_lock(${examId}::int, ${lockKey}::int)`,
+      sql`
+        INSERT INTO attempts (id, exam_id, student_name, student_ref, started_at, ends_at, mark_correct, mark_negative, question_seconds, question_order, question_deadline, registration_data)
+        SELECT ${id}, ${examId}, ${name}, ${ref}, ${startedAt}::timestamptz, ${endsAt}::timestamptz,
+               ${exam.marks_correct}::float8, ${exam.marks_negative}::float8, ${seconds}, ${JSON.stringify(order)}::jsonb, ${deadlineIso}::timestamptz, ${JSON.stringify(registration)}::jsonb
+        WHERE NOT EXISTS (
+          SELECT 1 FROM attempts
+          WHERE exam_id = ${examId}
+            AND lower(student_name) = lower(${name})
+            AND lower(student_ref) = lower(${ref})
+        )
+        RETURNING id`,
+    ]);
+    if (!inserted.length) return fail('You have already taken this exam.', 409);
+  } else {
+    await sql`
+      INSERT INTO attempts (id, exam_id, student_name, student_ref, started_at, ends_at, mark_correct, mark_negative, question_seconds, question_order, question_deadline, registration_data)
+      VALUES (${id}, ${examId}, ${name}, ${ref}, ${startedAt}::timestamptz, ${endsAt}::timestamptz,
+              ${exam.marks_correct}::float8, ${exam.marks_negative}::float8, ${seconds}, ${JSON.stringify(order)}::jsonb, ${deadlineIso}::timestamptz, ${JSON.stringify(registration)}::jsonb)`;
+  }
 
   await setAttemptId(id);
   return json(await buildState(sql, id));

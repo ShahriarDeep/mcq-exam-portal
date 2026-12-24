@@ -13,7 +13,17 @@ export default function AdminPage() {
   const [openId, setOpenId] = useState(null);
 
   useEffect(() => {
+    const param = Number(new URLSearchParams(window.location.search).get('exam'));
+    if (Number.isInteger(param) && param > 0) setOpenId(param);
     api('/api/admin/me').then(() => setAuth(true)).catch(() => setAuth(false));
+  }, []);
+
+  const selectExam = useCallback((id) => {
+    setOpenId(id);
+    const url = new URL(window.location.href);
+    if (id) url.searchParams.set('exam', String(id));
+    else url.searchParams.delete('exam');
+    window.history.replaceState(null, '', url.pathname + url.search);
   }, []);
 
   const onAuthLost = useCallback(() => setAuth(false), []);
@@ -24,7 +34,7 @@ export default function AdminPage() {
     } catch {
       /* ignore */
     }
-    setOpenId(null);
+    selectExam(null);
     setAuth(false);
   }
 
@@ -52,9 +62,9 @@ export default function AdminPage() {
       </header>
       <main className="page wide">
         {openId ? (
-          <ExamEditor key={openId} id={openId} onBack={() => setOpenId(null)} onAuthLost={onAuthLost} />
+          <ExamEditor key={openId} id={openId} onBack={() => selectExam(null)} onAuthLost={onAuthLost} />
         ) : (
-          <Dashboard onOpen={setOpenId} onAuthLost={onAuthLost} />
+          <Dashboard onOpen={selectExam} onAuthLost={onAuthLost} />
         )}
       </main>
     </>
@@ -122,7 +132,15 @@ function Dashboard({ onOpen, onAuthLost }) {
   const [newCode, setNewCode] = useState('');
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
-  const visible = (exams || []).filter(x => (filter === 'all' || x.status === filter) && x.title.toLowerCase().includes(query.toLowerCase().trim()));
+  const qNorm = query.toLowerCase().trim();
+  const visible = (exams || []).filter((x) => {
+    if (filter !== 'all' && x.status !== filter) return false;
+    if (!qNorm) return true;
+    return (
+      String(x.title || '').toLowerCase().includes(qNorm) ||
+      String(x.exam_code || '').toLowerCase().includes(qNorm)
+    );
+  });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 

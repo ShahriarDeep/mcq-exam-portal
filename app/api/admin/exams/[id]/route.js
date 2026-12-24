@@ -24,13 +24,13 @@ export const PATCH = route(async (request, { params }) => {
   const id = toId((await params).id);
   if (!id) return fail('Exam not found.', 404);
 
-  const { error, value: v } = cleanExamPatch(await readJson(request));
-  if (error) return fail(error);
-  const has = (key) => Object.prototype.hasOwnProperty.call(v, key);
-
   const sql = await db();
   const exam = await getExam(sql, id);
   if (!exam) return fail('Exam not found.', 404);
+
+  const { error, value: v } = cleanExamPatch(await readJson(request), exam);
+  if (error) return fail(error);
+  const has = (key) => Object.prototype.hasOwnProperty.call(v, key);
 
   if (v.status === 'published') {
     const [{ n }] = await sql`SELECT count(*)::int AS n FROM questions WHERE exam_id = ${id}`;
@@ -38,7 +38,7 @@ export const PATCH = route(async (request, { params }) => {
   }
 
   if (v.exam_code) {
-    const duplicate = await sql`SELECT id FROM exams WHERE exam_code = ${v.exam_code} AND id <> ${id}`;
+    const duplicate = await sql`SELECT id FROM exams WHERE upper(exam_code) = ${v.exam_code} AND id <> ${id}`;
     if (duplicate.length) return fail('Exam code is already in use.', 409);
   }
   const rows = await sql`

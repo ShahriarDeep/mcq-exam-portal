@@ -177,7 +177,7 @@ export default function ExamEditor({ id, onBack, onAuthLost }) {
         {tab === 'results' && <ResultsTab exam={exam} call={call} onChanged={load} />}
         {tab === 'analysis' && <AnalysisTab exam={exam} call={call} />}
         {tab === 'settings' && (
-          <SettingsTab key={exam.status} exam={exam} questionCount={questions.length} call={call} reload={load} onDeleted={onBack} />
+          <SettingsTab key={exam.id} exam={exam} questionCount={questions.length} call={call} reload={load} onDeleted={onBack} />
         )}
       </div>
 

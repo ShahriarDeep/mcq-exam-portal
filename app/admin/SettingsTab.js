@@ -72,11 +72,17 @@ export default function SettingsTab({ exam, questionCount, call, reload, onDelet
     setError('');
     setSaved(false);
     try {
+      const cleanedFields = f.registration_fields.map((field) => ({
+        ...field,
+        options: field.type === 'select'
+          ? (field.options || []).map((o) => o.trim()).filter(Boolean)
+          : [],
+      }));
       await call(`/api/admin/exams/${exam.id}`, {
         method: 'PATCH',
         body: {
           ref_mode: f.ref_mode,
-          registration_fields: f.registration_fields,
+          registration_fields: cleanedFields,
           title: f.title,
           ...(f.exam_code !== (exam.exam_code || '') ? { exam_code: f.exam_code } : {}),
           listed: f.listed,
@@ -103,6 +109,7 @@ export default function SettingsTab({ exam, questionCount, call, reload, onDelet
           custom_instructions: f.custom_instructions,
         },
       });
+      setF((prev) => ({ ...prev, registration_fields: cleanedFields }));
       setSaved(true);
       await reload();
     } catch (err) {
@@ -171,7 +178,7 @@ export default function SettingsTab({ exam, questionCount, call, reload, onDelet
       <div className="row">
         <div className="field">
           <label htmlFor="s-mc">Marks for each correct answer</label>
-          <input id="s-mc" className="input" type="number" min="0" step="any" value={f.marks_correct} onChange={(e) => set('marks_correct', e.target.value)} />
+          <input id="s-mc" className="input" type="number" min="0.01" step="any" value={f.marks_correct} onChange={(e) => set('marks_correct', e.target.value)} />
         </div>
         <div className="field">
           <label htmlFor="s-mn">Negative marks for each wrong answer</label>
@@ -220,6 +227,11 @@ export default function SettingsTab({ exam, questionCount, call, reload, onDelet
           <input id="s-close" className="input" type="datetime-local" value={f.closes_at} onChange={(e) => set('closes_at', e.target.value)} />
         </div>
       </div>
+      {!f.total_timer && Number(f.question_seconds || 0) === 0 && !f.closes_at && (
+        <p className="notice" style={{ marginTop: 0, marginBottom: 12 }}>
+          No time limit or closing time is set — students will have unlimited time until they submit manually.
+        </p>
+      )}
       <p className="help">Times use this device&apos;s time zone. A student can start only between the opening and closing time, and every exam ends at the closing time at the latest.</p>
           </>
         )}
@@ -232,15 +244,19 @@ export default function SettingsTab({ exam, questionCount, call, reload, onDelet
       </div>
       <fieldset className="group">
         <legend>Additional registration fields</legend>
-        <p className="help">Name remains required for identification. Add up to 20 extra fields.</p><label>Roll number / ID<select className="input" value={f.ref_mode} onChange={e=>set("ref_mode",e.target.value)}><option value="required">Required</option><option value="optional">Optional</option><option value="hidden">Hidden</option></select></label>
-        {f.registration_fields.map((field,i) => <div className="card" key={field.id}>
-          <label>Field label<input className="input" required maxLength={80} value={field.label} onChange={e => set('registration_fields', f.registration_fields.map((x,j)=>j===i?{...x,label:e.target.value}:x))}/></label>
-          <label>Type<select className="input" value={field.type} onChange={e=>set('registration_fields',f.registration_fields.map((x,j)=>j===i?{...x,type:e.target.value}:x))}>{['text','email','tel','number','date','textarea','select'].map(t=><option key={t}>{t}</option>)}</select></label>
-          {field.type==='select' && <label>Options (one per line)<textarea className="input" value={(field.options||[]).join('\n')} onChange={e=>set('registration_fields',f.registration_fields.map((x,j)=>j===i?{...x,options:e.target.value.split('\n')}:x))}/></label>}
-          <label className="check"><input type="checkbox" checked={field.required} onChange={e=>set('registration_fields',f.registration_fields.map((x,j)=>j===i?{...x,required:e.target.checked}:x))}/> Required</label>
-          <div className="form-actions">{[-1,1].map(step=><button key={step} type="button" className="btn ghost" disabled={i+step<0||i+step>=f.registration_fields.length} onClick={()=>{const next=[...f.registration_fields]; [next[i],next[i+step]]=[next[i+step],next[i]]; set('registration_fields',next);}}>{step<0?'Move up':'Move down'}</button>)}<button type="button" className="btn ghost" onClick={()=>set('registration_fields',f.registration_fields.filter((_,j)=>j!==i))}>Remove field</button></div>
+        <p className="help">Name remains required for identification. Add up to 20 extra fields.</p>
+        <div className="field">
+          <label htmlFor="s-ref-mode">Roll number / ID</label>
+          <select id="s-ref-mode" className="input" value={f.ref_mode} onChange={e=>set("ref_mode",e.target.value)}><option value="required">Required</option><option value="optional">Optional</option><option value="hidden">Hidden</option></select>
+        </div>
+        {f.registration_fields.map((field,i) => <div className="card" key={field.id} style={{marginBottom:12}}>
+          <div className="field"><label htmlFor={`fl-${field.id}`}>Field label</label><input id={`fl-${field.id}`} className="input" required maxLength={80} value={field.label} onChange={e => set('registration_fields', f.registration_fields.map((x,j)=>j===i?{...x,label:e.target.value}:x))}/></div>
+          <div className="field"><label htmlFor={`ft-${field.id}`}>Type</label><select id={`ft-${field.id}`} className="input" value={field.type} onChange={e=>set('registration_fields',f.registration_fields.map((x,j)=>j===i?{...x,type:e.target.value}:x))}>{['text','email','tel','number','date','textarea','select'].map(t=><option key={t}>{t}</option>)}</select></div>
+          {field.type==='select' && <div className="field"><label htmlFor={`fo-${field.id}`}>Options (one per line)</label><textarea id={`fo-${field.id}`} className="input" value={(field.options||[]).join('\n')} onChange={e=>set('registration_fields',f.registration_fields.map((x,j)=>j===i?{...x,options:e.target.value.split('\n')}:x))}/></div>}
+          <label className="check"><input type="checkbox" checked={field.required} onChange={e=>set('registration_fields',f.registration_fields.map((x,j)=>j===i?{...x,required:e.target.checked}:x))}/> <span>Required</span></label>
+          <div className="form-actions">{[-1,1].map(step=><button key={step} type="button" className="btn ghost small" disabled={i+step<0||i+step>=f.registration_fields.length} onClick={()=>{const next=[...f.registration_fields]; [next[i],next[i+step]]=[next[i+step],next[i]]; set('registration_fields',next);}}>{step<0?'Move up':'Move down'}</button>)}<button type="button" className="btn danger small" onClick={()=>set('registration_fields',f.registration_fields.filter((_,j)=>j!==i))}>Remove field</button></div>
         </div>)}
-        <button type="button" className="btn ghost" disabled={f.registration_fields.length>=20} onClick={()=>set('registration_fields',[...f.registration_fields,{id:'field_'+Date.now().toString(36),label:'',type:'text',required:false,options:[]}])}>Add registration field</button>
+        <button type="button" className="btn ghost small" style={{marginBottom:10}} disabled={f.registration_fields.length>=20} onClick={()=>set('registration_fields',[...f.registration_fields,{id:'field_'+Date.now().toString(36)+'_'+f.registration_fields.length,label:'',type:'text',required:false,options:[]}])}>+ Add registration field</button>
       </fieldset>
           </>
         )}

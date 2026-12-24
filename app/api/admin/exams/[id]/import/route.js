@@ -2,7 +2,7 @@ import { guard } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { fail, json, readJson, route, toId } from '@/lib/http';
 import { detectKind, parseQuestions } from '@/lib/parse-questions';
-import { cleanQuestion, getExam } from '@/lib/portal';
+import { cleanQuestion, getExam, hasAttempts } from '@/lib/portal';
 
 export const dynamic = 'force-dynamic';
 
@@ -32,6 +32,9 @@ export const POST = route(async (request, { params }) => {
 
   const sql = await db();
   if (!(await getExam(sql, id))) return fail('Exam not found.', 404);
+  if (await hasAttempts(sql, id)) {
+    return fail('Students have already started this exam. Duplicate the exam to import questions safely.', 409);
+  }
 
   let base = 0;
   if (!replace) {

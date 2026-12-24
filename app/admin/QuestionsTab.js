@@ -83,29 +83,34 @@ function QuestionForm({ initial, busy, onSave, onCancel }) {
   return (
     <form className="card" onSubmit={submit} style={{ marginBottom: 12 }}>
       <div className="field">
-        <label>Question</label>
-        <textarea className="input" value={text} maxLength={1500} onChange={(e) => setText(e.target.value)} />
+        <label htmlFor="q-editor-text">Question</label>
+        <textarea id="q-editor-text" className="input" value={text} maxLength={1500} onChange={(e) => setText(e.target.value)} />
       </div>
-      {text.includes('$') && (
-        <p className="help" style={{ marginTop: -4 }}>Preview: <MathText text={text} /></p>
+      {(text.includes('$') || text.includes('\\')) && (
+        <p className="help" style={{ marginTop: -4, marginBottom: 8 }}>Preview: <MathText text={text} /></p>
       )}
-      <p className="help">Write math between dollar signs, for example $\sqrt[3]{5}$ or $x^{2}+1$.</p>
+      <p className="help" style={{ marginBottom: 14 }}>Write math between dollar signs (e.g. <code>{'$\\sqrt[3]{5}$'}</code> or <code>{'$x^2+1$'}</code>).</p>
       <div className="field" style={{ marginBottom: 8 }}>
         <span className="label">Options (tick the correct one)</span>
       </div>
       {options.map((o, i) => (
-        <div className="opt-row" key={i}>
-          <span className="letter">{LETTERS[i]}</span>
-          <input
-            className="input" value={o} maxLength={400} aria-label={`Option ${LETTERS[i]}`}
-            onChange={(e) => setOpt(i, e.target.value)}
-          />
+        <div key={i} style={{ marginBottom: 8 }}>
+          <div className="opt-row" style={{ marginBottom: 2 }}>
+            <span className="letter">{LETTERS[i]}</span>
+            <input
+              className="input" value={o} maxLength={400} aria-label={`Option ${LETTERS[i]}`}
+              onChange={(e) => setOpt(i, e.target.value)}
+            />
           <label className="correct">
             <input type="radio" name="correct" checked={answer === i} onChange={() => setAnswer(i)} />
             Correct
           </label>
-          {options.length > 2 && (
-            <button type="button" className="btn ghost small" onClick={() => removeOpt(i)}>Remove</button>
+            {options.length > 2 && (
+              <button type="button" className="btn ghost small" onClick={() => removeOpt(i)}>Remove</button>
+            )}
+          </div>
+          {(o.includes('$') || o.includes('\\')) && (
+            <p className="help" style={{ paddingLeft: 44 }}>Preview: <MathText text={o} /></p>
           )}
         </div>
       ))}
@@ -181,6 +186,11 @@ export default function QuestionsTab({ examId, questions, attemptCount, call, re
   async function onFile(e) {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (file.size > 2_000_000) {
+      setImportMsg({ ok: false, text: 'The selected file exceeds the 2 MB maximum limit.' });
+      e.target.value = '';
+      return;
+    }
     setImportName(file.name);
     setImportText(await file.text());
     setImportMsg(null);
@@ -207,11 +217,13 @@ export default function QuestionsTab({ examId, questions, attemptCount, call, re
     }
   }
 
+  const locked = attemptCount > 0;
+
   return (
     <>
-      {attemptCount > 0 && (
+      {locked && (
         <p className="notice" style={{ marginTop: 0, marginBottom: 20 }}>
-          Students have already taken this exam. Changing or deleting questions can make their saved answer sheets inaccurate.
+          Questions are locked because {attemptCount} attempt{attemptCount === 1 ? ' has' : 's have'} already started. Duplicate this exam from the dashboard to edit questions safely without affecting past results.
         </p>
       )}
 
@@ -259,7 +271,7 @@ export default function QuestionsTab({ examId, questions, attemptCount, call, re
           <input type="checkbox" checked={replace} onChange={(e) => setReplace(e.target.checked)} />
           <span>Replace all existing questions in this exam</span>
         </label>
-        <button className="btn primary" onClick={doImport} disabled={busy || !importText.trim()}>
+        <button className="btn primary" onClick={doImport} disabled={busy || locked || !importText.trim()}>
           {busy ? 'Importing…' : 'Import questions'}
         </button>
         {importMsg && (
@@ -275,17 +287,17 @@ export default function QuestionsTab({ examId, questions, attemptCount, call, re
       <div className="section-head">
         <h2>Questions ({questions.length})</h2>
         <div className="q-actions">
-          {questions.length > 0 && (
+          {questions.length > 0 && !locked && (
             <button className="btn danger small" onClick={removeAll}>Delete all questions</button>
           )}
-          {editing !== 'new' && (
+          {editing !== 'new' && !locked && (
             <button className="btn primary small" onClick={() => { setEditing('new'); setError(''); }}>Add question</button>
           )}
         </div>
       </div>
       {error && <p className="notice" role="alert" style={{ marginTop: 0, marginBottom: 12 }}>{error}</p>}
 
-      {editing === 'new' && (
+      {editing === 'new' && !locked && (
         <QuestionForm busy={busy} onSave={(v) => saveQuestion(v, null)} onCancel={() => setEditing(null)} />
       )}
 
@@ -294,7 +306,7 @@ export default function QuestionsTab({ examId, questions, attemptCount, call, re
       ) : (
         <ul className="q-list">
           {questions.map((q, i) =>
-            editing === q.id ? (
+            editing === q.id && !locked ? (
               <li key={q.id}>
                 <QuestionForm initial={q} busy={busy} onSave={(v) => saveQuestion(v, q.id)} onCancel={() => setEditing(null)} />
               </li>
@@ -302,10 +314,12 @@ export default function QuestionsTab({ examId, questions, attemptCount, call, re
               <li key={q.id} className="q-item">
                 <div className="q-head">
                   <p className="q-text">{num(i + 1, q.text)}. <MathText text={stripLead(q.text)} /></p>
-                  <div className="q-actions">
-                    <button className="btn ghost small" onClick={() => { setEditing(q.id); setError(''); }}>Edit</button>
-                    <button className="btn danger small" onClick={() => remove(q.id)}>Delete</button>
-                  </div>
+                  {!locked && (
+                    <div className="q-actions">
+                      <button className="btn ghost small" onClick={() => { setEditing(q.id); setError(''); }}>Edit</button>
+                      <button className="btn danger small" onClick={() => remove(q.id)}>Delete</button>
+                    </div>
+                  )}
                 </div>
                 <ul className="q-opts">
                   {q.options.map((o, j) => (

@@ -99,11 +99,12 @@ Answer: B
 
 ## 6. Good to know
 
-- **PDF names:** the PDF uses a built-in font, so names written in non-Latin letters (for example Bengali) appear as `?` in the PDF. They display correctly everywhere else on the site.
-- **Retakes:** the no-retake rule compares name and ID. It stops casual repeats, not someone who types a different name.
-- **Editing questions:** avoid changing or deleting questions after students have taken the exam. Saved answer sheets are matched to questions, so the review could look wrong.
-- **If a student closes the tab**, the exam still ends on time and is marked the next time you open the Results tab.
+- **Unicode PDFs:** PDF output embeds Noto Sans and Noto Sans Bengali fonts with full conjunct shaping, plus vector MathJax typesetting for LaTeX expressions.
+- **Retakes:** the no-retake rule compares name and ID atomically via a Postgres advisory lock. It stops casual repeats and race conditions, not someone who types a different name.
+- **Editing questions:** once any student attempt exists for an exam, question edits, deletes, and imports are locked (`409`) to preserve historical answer sheets and scores. Duplicate the exam to make a new version safely.
+- **If a student closes the tab**, the exam still ends on time (including abandoned per-question-timed exams) and is marked automatically when Results, Analysis, or Reports are opened.
 - **Closing time:** if you set one, every student's exam ends at that time at the latest, even if their own time limit is longer.
+- **Batch updates (Vercel deploy limit):** you can keep pushing a single `.zip` to `main` (handled safely by `.github/workflows/apply.yml` without running arbitrary scripts or overwriting workflows), **or** batch changes on a branch/PR and squash-merge once so Vercel runs only one production deployment.
 
 ## 7. Run on your own computer (optional)
 
@@ -111,20 +112,15 @@ Answer: B
 2. Copy `.env.example` to `.env.local` and fill in the values.
 3. Run `npm install`, then `npm run dev`, and open http://localhost:3000 (admin: http://localhost:3000/admin).
 
-## v4 improvements
+## Recent upgrades (editorial redesign & hardening)
 
-- Refreshed responsive design, card surfaces, buttons, input focus states and reduced-motion support.
-- Added same-origin verification for browser write requests, security response headers, stricter admin credential configuration and stricter exam setting validation.
-- Added a 2 MB question-import limit and validation before database writes.
-- All existing exam routes, Neon database tables, CSV/TXT import, PDF generation, and cheating controls remain available.
-- Set `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `AUTH_SECRET` (32+ random characters), and `DATABASE_URL` in Vercel, **never in GitHub**.
-- A real Neon database and deployed site are still needed for end-to-end testing.
+- Complete frontend redesign across landing, start, exam workspace, results, and admin console (warm ivory paper, deep forest green, terracotta accent, obsidian dark mode, interactive bilingual + LaTeX sample card replacing the heavy WebGL hero).
+- Hardened `.github/workflows/apply.yml` (blocks zip-slip, workflow overwrites, and removes automatic `APPLY-UPDATE.sh` execution).
+- Bound admin session cookies to a credential fingerprint so rotating `ADMIN_PASSWORD` invalidates active sessions.
+- Replaced billed login `setTimeout` sleep with a sliding-window per-IP rate limiter, added timing-safe `access_code` comparison, atomic `allow_retake = false` lock, and case-insensitive `upper(exam_code)` index.
+- Fixed per-question-timed exam badge numbering, UI state resets on question advance, offline retry handling, abandoned timed attempt finalization (and N+1 queries), partial `opens_at`/`closes_at` validation, and DOM ID collisions for custom registration fields.
+- Cached parsed `fontkit` fonts in PDF generation and switched `fit()` truncation to binary search.
+- Locked question mutations once attempts exist (`409`) and added Bengali option (`ক`–`জ`) & `উত্তর:` TXT import support.
+- Expanded automated unit tests across grading, validation, math, shuffling, numerals, and parsing.
 
-### Known limitations
-
-- Bengali glyphs in PDFs require embedding a suitable Unicode font; the built-in PDF font is Latin-only.
-- Browser-based anti-cheating is a deterrent, not a guarantee.
-- Editing or deleting questions after attempts have started can change historical answer-sheet interpretation; freeze questions after publishing.
-
-## Version 5
-See [CHANGELOG-v5.md](CHANGELOG-v5.md) for changes and validation limits. Existing setup instructions remain applicable.
+See [CHANGELOG-v5.md](CHANGELOG-v5.md) for historical notes.

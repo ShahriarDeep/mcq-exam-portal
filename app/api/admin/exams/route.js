@@ -32,13 +32,14 @@ export const POST = route(async (request) => {
     const checked = cleanExamPatch({ exam_code: wanted });
     if (checked.error) return fail(checked.error);
     code = checked.value.exam_code;
-    const taken = await sql`SELECT id FROM exams WHERE exam_code = ${code}`;
+    const taken = await sql`SELECT id FROM exams WHERE upper(exam_code) = ${code}`;
     if (taken.length) return fail('That exam code is already used by another exam.');
   } else {
-    for (let i = 0; i < 6 && !code; i += 1) {
+    for (let i = 0; i < 10 && !code; i += 1) {
       const c = newExamCode();
-      if (!(await sql`SELECT id FROM exams WHERE exam_code = ${c}`).length) code = c;
+      if (!(await sql`SELECT id FROM exams WHERE upper(exam_code) = ${c}`).length) code = c;
     }
+    if (!code) return fail('Could not generate a unique exam code. Please enter one manually.', 409);
   }
   const rows = await sql`INSERT INTO exams (title, exam_code) VALUES (${t}, ${code}) RETURNING *`;
   return json({ exam: rows[0] }, 201);

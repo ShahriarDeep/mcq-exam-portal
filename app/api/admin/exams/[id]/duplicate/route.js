@@ -12,8 +12,12 @@ export const POST = route(async (request, { params }) => {
   const id = toId((await params).id);
   if (!id) return fail('Exam not found.', 404);
   const sql = await db();
-  let code = newExamCode();
-  for (let i = 0; i < 5 && (await sql`SELECT id FROM exams WHERE exam_code = ${code}`).length; i += 1) code = newExamCode();
+  let code = '';
+  for (let i = 0; i < 10 && !code; i += 1) {
+    const c = newExamCode();
+    if (!(await sql`SELECT id FROM exams WHERE upper(exam_code) = ${c}`).length) code = c;
+  }
+  if (!code) return fail('Could not generate a unique exam code. Please try again.', 409);
   const rows = await sql`
     WITH new_exam AS (
       INSERT INTO exams (

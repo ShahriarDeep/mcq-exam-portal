@@ -1,7 +1,7 @@
 import { guard } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { fail, json, route, toId } from '@/lib/http';
-import { finalizeAttempt, getExam, getQuestions } from '@/lib/portal';
+import { finalizeExpiredForExam, getExam, getQuestions } from '@/lib/portal';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,11 +15,7 @@ export const GET = route(async (request, { params }) => {
   const sql = await db();
   if (!(await getExam(sql, id))) return fail('Exam not found.', 404);
 
-  const nowIso = new Date().toISOString();
-  const expired = await sql`
-    SELECT * FROM attempts
-    WHERE exam_id = ${id} AND finished_at IS NULL AND ends_at <= ${nowIso}::timestamptz`;
-  for (const a of expired) await finalizeAttempt(sql, a, 'time');
+  await finalizeExpiredForExam(sql, id);
 
   const questions = await getQuestions(sql, id);
   const attempts = await sql`SELECT answers FROM attempts WHERE exam_id = ${id} AND finished_at IS NOT NULL`;
