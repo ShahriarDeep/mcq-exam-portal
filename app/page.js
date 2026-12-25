@@ -97,7 +97,7 @@ function SiteHeader() {
     <header className="site-header">
       <div className="site-header-inner">
         <Link href="/" className="brand">
-          MCQ<span className="hide-sm">&nbsp;Exam</span>&nbsp;Portal
+          <span>MCQ<span className="hide-sm"> Exam</span> Portal</span>
         </Link>
         <div className="header-actions">
           <Dock />

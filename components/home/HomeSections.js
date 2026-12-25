@@ -1,26 +1,8 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import MathText from '@/components/MathText';
-
-const WORDS = ['exam', 'quiz', 'mock test', 'পরীক্ষা'];
-
-const QUOTES = [
-  { t: 'I have no special talent. I am only passionately curious.', by: 'Albert Einstein' },
-  { t: 'Education is the most powerful weapon which you can use to change the world.', by: 'Nelson Mandela' },
-  { t: 'It does not matter how slowly you go as long as you do not stop.', by: 'Confucius' },
-  { t: 'Dream is not that which you see while sleeping; it is that which does not let you sleep.', by: 'A. P. J. Abdul Kalam' },
-  { t: 'বল বীর — বল উন্নত মম শির!', by: 'কাজী নজরুল ইসলাম' },
-  { t: 'যদি তোর ডাক শুনে কেউ না আসে, তবে একলা চলো রে।', by: 'রবীন্দ্রনাথ ঠাকুর' },
-  { t: 'পরিশ্রম সৌভাগ্যের জননী।', by: 'প্রবাদ' },
-];
-
-const TOPICS = [
-  'Physics', 'Chemistry', 'Biology', 'Mathematics', 'English',
-  'বাংলা', 'গণিত', 'পদার্থবিজ্ঞান', 'রসায়ন', 'জীববিজ্ঞান',
-  'Medical', 'Engineering', 'Varsity', 'General Knowledge',
-];
 
 const STEPS = [
   {
@@ -72,12 +54,12 @@ const FAQ = [
 
 const SPECIMEN = {
   en: {
-    tag: 'LIVE PREVIEW · ALGEBRA',
+    tag: 'Practice · Algebra',
     q: 'If $x^2 - 5x + 6 = 0$, what is the sum of the roots?',
     options: ['$-5$', '$5$', '$6$', '$-6$'],
     answer: 1,
     letters: ['A', 'B', 'C', 'D'],
-    note: 'Select an option to test the workspace interaction.',
+    note: 'Try an answer. This question is ungraded.',
     rightNote: 'Correct — by Vieta’s formulas, $r_1 + r_2 = -b/a = 5$.',
     wrongNote: 'Incorrect — hint: use $r_1 + r_2 = -b/a$.',
   },
@@ -121,7 +103,7 @@ export function SpecimenCard() {
               aria-pressed={lang === k}
               className={`rounded border-0 px-2.5 py-1 font-mono text-[11px] font-bold transition-colors ${
                 lang === k
-                  ? 'bg-accent text-white'
+                  ? 'bg-[#ffca81] text-[#103e37]'
                   : 'bg-transparent text-[var(--panel-dark-muted)]'
               }`}
             >
@@ -135,7 +117,7 @@ export function SpecimenCard() {
         <MathText text={data.q} />
       </p>
 
-      <div className="grid gap-2">
+      <div className="grid grid-cols-2 gap-2">
         {data.options.map((opt, idx) => {
           const isPicked = pick === idx;
           const isRight = isPicked && idx === data.answer;
@@ -144,6 +126,7 @@ export function SpecimenCard() {
             <button
               key={idx}
               type="button"
+              aria-pressed={isPicked}
               onClick={() => setPick(idx)}
               className={`specimen-opt ${isRight ? 'correct' : isWrong ? 'wrong' : isPicked ? 'picked' : ''}`}
             >
@@ -158,91 +141,11 @@ export function SpecimenCard() {
         })}
       </div>
 
-      <p className={`mt-4 border-t border-[var(--panel-dark-line)] pt-3 text-xs text-[var(--panel-dark-muted)] ${lang === 'bn' ? 'bn-text' : ''}`}>
+      <p role="status" className={`mt-4 border-t border-[var(--panel-dark-line)] pt-3 text-xs text-[var(--panel-dark-muted)] ${lang === 'bn' ? 'bn-text' : ''}`}>
         <MathText
           text={pick === null ? data.note : pick === data.answer ? data.rightNote : data.wrongNote}
         />
       </p>
-    </div>
-  );
-}
-
-export function RotatingWord() {
-  const reduce = useReducedMotion();
-  const [i, setI] = useState(0);
-  useEffect(() => {
-    if (reduce) return undefined;
-    const id = setInterval(() => setI((v) => (v + 1) % WORDS.length), 2400);
-    return () => clearInterval(id);
-  }, [reduce]);
-  return (
-    <span className="inline-block min-w-[3.2ch] align-bottom">
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.span
-          key={i}
-          initial={{ y: '35%', opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          exit={{ y: '-35%', opacity: 0 }}
-          transition={{ duration: 0.25, ease: 'easeOut' }}
-          className="inline-block font-serif font-normal italic text-accent"
-        >
-          {WORDS[i]}
-        </motion.span>
-      </AnimatePresence>
-    </span>
-  );
-}
-
-export function QuoteCard() {
-  const reduce = useReducedMotion();
-  const [i, setI] = useState(null);
-  useEffect(() => {
-    setI(Math.floor(Math.random() * QUOTES.length));
-    if (reduce) return undefined;
-    const id = setInterval(
-      () => setI((v) => (v + 1 + Math.floor(Math.random() * (QUOTES.length - 1))) % QUOTES.length),
-      7000
-    );
-    return () => clearInterval(id);
-  }, [reduce]);
-  return (
-    <figure className="mt-7 max-w-lg border-l-2 border-line pl-4">
-      <div className="min-h-[3rem]">
-        <AnimatePresence mode="wait" initial={false}>
-          {i !== null && (
-            <motion.blockquote
-              key={i}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.22 }}
-              className="m-0 text-sm leading-relaxed text-muted"
-            >
-              “{QUOTES[i].t}”
-              <footer className="quote-by">&mdash; {QUOTES[i].by}</footer>
-            </motion.blockquote>
-          )}
-        </AnimatePresence>
-      </div>
-    </figure>
-  );
-}
-
-export function Marquee() {
-  const items = [...TOPICS, ...TOPICS];
-  return (
-    <div className="overflow-hidden border-b border-line bg-surface2 py-3" aria-hidden="true">
-      <div className="flex w-max animate-[marquee_42s_linear_infinite] gap-6 hover:[animation-play-state:paused]">
-        {items.map((t, k) => (
-          <span
-            key={k}
-            className="inline-flex items-center gap-6 whitespace-nowrap font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-muted"
-          >
-            {t}
-            <span className="h-1 w-1 bg-accent" />
-          </span>
-        ))}
-      </div>
     </div>
   );
 }
@@ -276,7 +179,7 @@ export function Steps() {
           key={s.n}
           {...reveal}
           transition={{ ...reveal.transition, delay: k * 0.05 }}
-          className="border-l-2 border-line pl-5"
+          className="rounded-[var(--radius)] bg-surface border border-line p-6"
         >
           <span className="font-mono text-2xl font-bold tracking-[-0.04em] text-accent">{s.n}</span>
           <h3 className="mt-3 font-display text-lg font-bold text-ink">{s.t}</h3>

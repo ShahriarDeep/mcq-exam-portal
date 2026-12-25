@@ -2,13 +2,9 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { motion } from 'framer-motion';
 import { fmtNum } from '@/lib/client';
 import {
-  RotatingWord,
   SpecimenCard,
-  QuoteCard,
-  Marquee,
   Section,
   Steps,
   Features,
@@ -51,41 +47,13 @@ export default function HomeView({ exams, onPick, onLookup, error, windowState, 
 
   return (
     <main className="home overflow-x-clip">
-      <section className="border-b border-line bg-surface">
-        <div className="mx-auto grid max-w-[1240px] items-center gap-12 px-6 pb-16 pt-12 lg:grid-cols-[minmax(0,1.12fr)_minmax(0,0.88fr)] lg:gap-14 lg:pb-24 lg:pt-20">
+      <section className="arrival">
+        <div className="arrival-inner">
           <div>
-            <motion.p
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.3 }}
-              className="mb-4 font-mono text-xs font-bold uppercase tracking-[0.14em] text-accent"
-            >
-              Assessment Studio &middot; অনলাইন পরীক্ষা
-            </motion.p>
-            <motion.h1
-              initial={{ opacity: 0, y: 14 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.4, delay: 0.04 }}
-              className="max-w-2xl font-display text-[clamp(2.4rem,6vw,4.35rem)] font-bold leading-[1.03] tracking-[-0.035em]"
-            >
-              Take your <RotatingWord /> without noise.
-            </motion.h1>
-            <motion.p
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: 0.12 }}
-              className="mt-5 max-w-xl text-base leading-relaxed text-muted sm:text-lg"
-            >
-              Built for precision English &amp; Bengali testing. Enter your exam code below to open your paper — no account signup needed.
-            </motion.p>
-
-            <motion.form
-              onSubmit={submit}
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.18 }}
-              className="code-form mt-8"
-            >
+            <p className="eyebrow-sm">Student portal · অনলাইন পরীক্ষা</p>
+            <h1>Ready for <br />your <em>exam?</em></h1>
+            <p className="lead">Enter the code from your instructor to view the exam details. No account needed.</p>
+            <form onSubmit={submit} className="code-form">
               <input
                 className="code-input"
                 value={code}
@@ -102,49 +70,28 @@ export default function HomeView({ exams, onPick, onLookup, error, windowState, 
                 }}
               />
               <button className="btn primary" type="submit" disabled={busy || !code.trim()}>
-                {busy ? 'Checking…' : 'Open paper →'}
+                {busy ? 'Checking…' : 'View exam →'}
               </button>
-            </motion.form>
+            </form>
             {(message || error) && (
               <p className="notice" role="alert" style={{ maxWidth: 500 }}>
                 {message || error}
               </p>
             )}
 
-            <div className="mt-8 flex flex-wrap gap-8 border-t border-line pt-6">
-              <div>
-                <p className="font-mono text-xs font-bold uppercase tracking-[0.08em] text-muted">Scripts</p>
-                <p className="mt-1 font-display text-sm font-bold text-ink">English + বাংলা + LaTeX</p>
-              </div>
-              <div>
-                <p className="font-mono text-xs font-bold uppercase tracking-[0.08em] text-muted">Grading</p>
-                <p className="mt-1 font-display text-sm font-bold text-ink">Instant score + Unicode PDF</p>
-              </div>
-            </div>
-
-            <QuoteCard />
+            {exams.length > 0 && <a className="browse" href="#directory">Browse public exams ↓</a>}
           </div>
-
-          <motion.div
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.45, delay: 0.14 }}
-            className="w-full"
-          >
-            <SpecimenCard />
-          </motion.div>
+          <SpecimenCard />
         </div>
       </section>
 
-      <Marquee />
-
       {exams.length > 0 && (
-        <section className="mx-auto w-full max-w-[1240px] px-6 pt-16">
+        <section id="directory" className="mx-auto w-full max-w-[1240px] px-6 pt-16">
           <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
             <div>
-              <p className="eyebrow-sm">Public directory</p>
+              <p className="eyebrow-sm">Exam directory</p>
               <h2 className="font-display text-2xl font-bold tracking-[-0.025em] sm:text-3xl">
-                Open exams
+                Public exams
               </h2>
             </div>
             <span className="font-mono text-xs font-semibold text-muted">
@@ -229,7 +176,7 @@ export default function HomeView({ exams, onPick, onLookup, error, windowState, 
       <Section eyebrow="Workflow" title="Three steps from code to PDF.">
         <Steps />
       </Section>
-      <Section eyebrow="Capabilities" title="Engineered for serious assessments.">
+      <Section eyebrow="Capabilities" title="What the portal supports">
         <Features />
       </Section>
       <Section eyebrow="Checklist" title="Before you press Start.">
